@@ -442,6 +442,35 @@ def within(path, root):
         return False
 
 
+def project_roots(folder):
+    """The main checkout of a worktree folder: <project>/.claude/worktrees/<name>, or a git worktree whose .git file
+    points into <project>/.git/worktrees/<name> and that admin folder's gitdir file points back (as git writes them)."""
+    roots = []
+    match = re.fullmatch(r"(.*)[/\\]\.claude[/\\]worktrees[/\\][^/\\]+", folder)
+    if match:
+        roots.append(match[1])
+
+    def small_text(path):
+        # Malformed metadata (not a regular file, not UTF-8) counts as none; a FIFO is never opened.
+        try:
+            if not os.path.isfile(path):
+                return ""
+            with open(path, encoding="utf-8") as handle:
+                return handle.read(4096).strip()
+        except (OSError, ValueError):
+            return ""
+
+    gitdir = small_text(os.path.join(folder, ".git"))
+    if gitdir.startswith("gitdir:"):
+        admin = os.path.realpath(os.path.join(folder, gitdir[len("gitdir:"):].strip()))
+        main = re.fullmatch(r"(.*)[/\\]\.git[/\\]worktrees[/\\][^/\\]+", admin)
+        back = small_text(os.path.join(admin, "gitdir"))
+        if (main and back and os.path.realpath(os.path.join(admin, back)) == os.path.join(folder, ".git")
+                and main[1] not in roots):
+            roots.append(main[1])
+    return roots
+
+
 class Policy:
     def __init__(self, cwd, add_dirs=(), python="python", engine=False, home=None, read_only=False, engine_markers=()):
         self.cwd = os.path.realpath(cwd)
@@ -464,6 +493,20 @@ class Policy:
         # agy_run.py one is refused without --engine (fail closed, review of).
         self.engine_markers = None if engine_markers is None else tuple(str(m).lower() for m in engine_markers if m)
         self.read_only = read_only
+        # The project's own virtual environment may be read (never written): writers look up a library's API in its
+        # site-packages. For a worktree, that is the main checkout's .venv.
+        # The .venv must be the project's own (a symlink out of it, say to home, gives nothing), and home itself or a
+        # folder in ~/.claude is no project (review: ~/.claude/worktrees/<name> named home so).
+        self.read_folders = []
+        for folder in self.folders:
+            for project in [folder] + project_roots(folder):
+                project = os.path.realpath(project)
+                venv = os.path.realpath(os.path.join(project, ".venv"))
+                if (project == self.home or within(project, os.path.join(self.home, ".claude"))
+                        or not within(venv, project) or venv == project or not os.path.isdir(venv)):
+                    continue
+                if venv not in self.read_folders:
+                    self.read_folders.append(venv)
 
     def path(self, value, cwd=None):
         if value.startswith("file://"):
@@ -546,8 +589,14 @@ class Policy:
             return "human", "read-only run: writes and commands need a human"
         if provider == "agy" and kind == "command" and command == self.command and self.path(cwd or self.cwd) == self.cwd:
             return "allow", "exact agy_run.py command in the writer folder"
-        if kind == "file" and paths and all(any(within(self.path(p, cwd), d) for d in self.folders) for p in paths):
+        # The same resolved operands the checks above judged, not a second resolution (review: a symlink changed
+        # between the two could point the allow at another target).
+        operands = resolved[:len(paths)]
+        if kind == "file" and paths and all(any(within(p, d) for d in self.folders) for p in operands):
             return "allow", "every file is under the run folders"
+        if (kind == "file" and write is False and paths
+                and all(any(within(p, d) for d in self.folders + self.read_folders) for p in operands)):
+            return "allow", "a read under the run folders or the project's own .venv"
         return "human", "permission needs a human decision"
 
 
@@ -968,7 +1017,11 @@ class AcpDriver(Driver):
             self.add_reasoning(content.get("text") if isinstance(content, dict) else None)
             self.progress("session/update agent_thought_chunk")
         elif kind in ("tool_call", "tool_call_update"):
-            if kind == "tool_call" and self.last_denial and update.get("toolCallId") != self.denied_tool_id:
+            # A later tool call means the agent carried on past the refusal, unless it comes in already failed: agy
+            # cancels the rest of a refused batch so (status "failed", no output), and such a call is the refused
+            # batch, not a carry-on (four writers lost their carry-on turn to it, 23-25 November 2026).
+            if (kind == "tool_call" and self.last_denial and update.get("toolCallId") != self.denied_tool_id
+                    and update.get("status") != "failed"):
                 self.last_denial = None
             with self.tools_lock:
                 tool = self.tools.setdefault(update.get("toolCallId"), {})

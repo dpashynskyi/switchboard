@@ -22,7 +22,8 @@ What agy may do, found by trying it (agy's permissions are exact strings, not pa
 - its own file tools read and write anywhere under the home folder (the user's agy settings trust the whole of it): as a Claude
   writer's Write tool, nothing narrower can be set;
 - a folder beyond --cwd is outside agy's workspace and a read there is refused (the first real writer stopped so at its
-  40th step, reading the library's sources): add it with --add-dir;
+  40th step, reading the library's sources): add it with --add-dir. A worktree's main checkout's .venv is readable
+  (not writable) without it;
 - one command only: `<python> -I agy_run.py` in `--cwd`, the writer putting what it wants run into agy_run.py; every other
   command (Get-Process, taskkill, git, the engine) is denied in headless mode;
 - agy's `--sandbox` is no use for a writer: its commands may read but not write, so no script could save a table or a picture.

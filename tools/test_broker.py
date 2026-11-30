@@ -417,6 +417,97 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(len(self.replies()), 4)
         self.assertEqual(result["usage"]["total_tokens"], 480)
 
+    def test_acp_refusal_in_a_batch_still_carries_on(self):
+        # Live (23-25 November 2026): agy refused one read of a parallel batch and announced the rest of the batch as new
+        # tool calls already failed; the broker took them for a carry-on and the writer's run ended with nothing written.
+        def call(tool_id, status):
+            return {"notification": "session/update", "params": {"sessionId": "fake-session", "update": {
+                "sessionUpdate": "tool_call", "toolCallId": tool_id, "name": "read_file", "kind": "read",
+                "status": status, "locations": [{"path": "/outside/home/" + tool_id}]}}}
+        refused = acp(path="/outside/home/a", toolCallId="a", kind="read", name="read_file")
+        for later, carries in (("failed", True), ("pending", False), ("failed-then-pending", False)):
+            with self.subTest(later=later):
+                self.events.clear()
+                if later == "failed-then-pending":  # cancelled siblings, then a call the agent really runs
+                    steps = [call("a", "pending"), refused, call("b", "failed"), call("d", "pending")]
+                else:
+                    steps = [call("a", "pending"), refused, call("b", later), call("c", later)]
+                _, result = self.run_driver("agy", {"turns": [{"steps": steps, "answer": ""}, {"answer": "Rest done"}]},
+                                            ask="never")
+                prompts = [e["msg"]["params"]["prompt"][0]["text"] for e in self.events
+                           if e["msg"].get("method") == "session/prompt"]
+                self.assertEqual(len(prompts), 2 if carries else 1, prompts)
+                if carries:
+                    self.assertIn("read_file on /outside/home/a was refused", prompts[1])
+                    self.assertEqual(result["response"], "Rest done")
+
+    def test_policy_reads_the_projects_own_venv(self):
+        # A home of its own: this checkout may itself lie in a .claude folder, which the policy protects.
+        home_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(home_dir.cleanup)
+        home = os.path.realpath(home_dir.name)
+        project = os.path.join(home, "project")
+        site = os.path.join(project, ".venv", "lib", "site-packages", "lib.py")
+        os.makedirs(os.path.dirname(site))
+        worktree = os.path.join(project, ".claude", "worktrees", "w")
+        git_worktree = os.path.join(home, "other-checkout")
+        os.makedirs(worktree)
+        admin = os.path.join(project, ".git", "worktrees", "other")
+        os.makedirs(admin)
+        os.makedirs(git_worktree)
+        with open(os.path.join(git_worktree, ".git"), "w") as handle:
+            handle.write("gitdir: " + admin + "\n")
+        with open(os.path.join(admin, "gitdir"), "w") as handle:  # git's link back, as `git worktree add` writes it
+            handle.write(os.path.join(git_worktree, ".git") + "\n")
+        for folder in (project, worktree, git_worktree):
+            with self.subTest(folder=folder):
+                policy = broker.Policy(folder, home=home, engine_markers=())
+                self.assertEqual(policy.decide("agy", "file", "", [site], write=False)[0], "allow")
+                self.assertEqual(policy.decide("codex", "file", "", [site], write=False)[0], "allow")
+                # Inside the run folder itself the .venv was always the writer's to change; a worktree's main .venv is not.
+                for write in (True, None, "destructive") if folder != project else ():
+                    self.assertNotEqual(policy.decide("agy", "file", "", [site], write=write)[0], "allow", write)
+                self.assertEqual(policy.decide("agy", "command", "cat " + site, command="cat " + site)[0], "human")
+        # Another folder's .venv stays out of reach.
+        stranger = os.path.join(home, "stranger")
+        os.makedirs(stranger)
+        self.assertEqual(broker.Policy(stranger, home=home, engine_markers=()).decide(
+            "agy", "file", "", [site], write=False)[0], "human")
+
+        def reads(folder, target, policy_home=home):
+            return broker.Policy(folder, home=policy_home, engine_markers=()).decide(
+                "agy", "file", "", [target], write=False)[0]
+
+        # A .git file that names the project without git's link back (forged, dangling, malformed) gives nothing.
+        for text in ("gitdir: " + admin, "gitdir: " + os.path.join(home, "nowhere", ".git", "worktrees", "x"), b"\xff\xfe"):
+            with self.subTest(git_file=text):
+                with open(os.path.join(stranger, ".git"), "wb") as handle:
+                    handle.write(text if isinstance(text, bytes) else text.encode())
+                self.assertEqual(reads(stranger, site), "human")
+        # A .venv that is a symlink out of its project (here to home) widens nothing.
+        linked = os.path.join(home, "linked")
+        secret = os.path.join(home, "notes.txt")
+        open(secret, "w").close()
+        os.makedirs(linked)
+        try:
+            os.symlink(home, os.path.join(linked, ".venv"))
+        except (OSError, NotImplementedError):
+            self.skipTest("this account may not create symbolic links")
+        tree = os.path.join(linked, ".claude", "worktrees", "t")
+        os.makedirs(tree)
+        self.assertEqual(reads(tree, secret), "human")
+        # Home itself is no project: ~/.claude/worktrees/<name> lends no ~/.venv.
+        os.makedirs(os.path.join(home, ".venv"))
+        home_venv_file = os.path.join(home, ".venv", "x.py")
+        open(home_venv_file, "w").close()
+        home_tree = os.path.join(home, ".claude", "worktrees", "h")
+        os.makedirs(home_tree)
+        self.assertEqual(broker.Policy(home_tree, home=home, engine_markers=()).read_folders, [])
+        # A read of several files is allowed only when every one is: one protected or outside target refuses it.
+        policy = broker.Policy(worktree, home=home, engine_markers=())
+        self.assertEqual(policy.decide("agy", "file", "", [site, "/outside/home/x"], write=False)[0], "deny")
+        self.assertEqual(policy.decide("agy", "file", "", [site, secret], write=False)[0], "human")
+
     def prompts(self, method):
         key = "prompt" if method == "session/prompt" else "input"
         return [e["msg"]["params"][key][0]["text"] for e in self.events if e["dir"] == "out" and e["msg"].get("method") == method]
