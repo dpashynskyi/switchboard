@@ -19,6 +19,11 @@ a model by **role**: `review`, `second-opinion`, `first-read`, `draft`, `index`,
 
 Needs Python 3.9+ (standard library only) and at least one of `agy`, `codex` (signed in), `ollama` or a local server.
 
+agy is used only as Google ships it: the unmodified Antigravity CLI through its supported interfaces (`agy acp`, headless
+`agy -p`, `agy models`), called as a tool or subagent, which the [Antigravity terms](https://antigravity.google/terms/) (section 6)
+allow. switchboard never reads or reuses agy's sign-in (OAuth tokens), never changes its runtime or config, does not use it as
+a raw model proxy for another agent loop, and keeps one agy account per machine (no account rotation or pooling).
+
 ```bash
 git clone https://github.com/dpashynskyi/switchboard ~/switchboard
 python3 -B ~/switchboard/skills/ask/ask.py --init      # is this machine personal, work or both? writes machine.json

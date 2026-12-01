@@ -8,6 +8,7 @@ description: Pass a question (or an image request, "draw") to another model word
 ## Rules
 - The user's question goes over word for word, and the answer comes back word for word (in a quote block), not retold; your own view, if needed, comes separately and after. Every output starts with the model's name: `[<model>, <pool>]`.
 - Models are named by their ids only (`ask.py --list`).
+- agy is called only as the unmodified Antigravity CLI through its supported interfaces (`agy acp`, `agy -p`, `agy models`), as a subagent: never with its sign-in tokens outside agy, never as a raw model proxy stepped by another agent loop, one agy account per machine (Antigravity terms, section 6).
 - Attach only the files, code or context the user named. If what is attached may hold anyone's personal data, ask first (what, where to, why): agy and Codex send everything to Google and OpenAI. In a work context, name the account a cloud call goes to before it goes.
 - What this machine has right now (providers, accounts, models, efforts, roles, what is allowed): `ask.py --list`. The order of models in a role: `roles.json` (the bundle's), with your own `~/.config/ask/roles.json` over it; `ask.py --roles` proposes the roles from the models here.
 
