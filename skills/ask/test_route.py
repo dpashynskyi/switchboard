@@ -2217,25 +2217,25 @@ class ProviderTests(unittest.TestCase):
         # The shipped roles.json, not the test one: the role lives there.
         st = self.state()
         st["agy_models"] = ["gemini-4-carbon-low", "gemini-4-carbon-medium", "gemini-4-carbon-high",
-                            "gemini-4-argon-high", "gemini-3.8-flash-high"]
+                            "gemini-4-neon-xhigh", "gemini-4-hydrogen-high"]
         with mock.patch.dict(os.environ, {"ASK_ROLES": route.ROLES_PATH, "ASK_CONTEXT": "personal"}):
             res = route.pick("hard", fake=st)
             self.assertEqual((res["provider"], res["model"]), ("agy", "gemini-4-carbon-high"), res["message"])
-            # Without Carbon (an account below Ultra), the role falls through to the next row.
-            st["agy_models"] = ["gemini-4-argon-high", "gemini-3.8-flash-high"]
+            # Without Carbon, the role falls through to the next row: Neon.
+            st["agy_models"] = ["gemini-4-neon-high", "gemini-4-neon-xhigh", "gemini-4-hydrogen-high"]
             res = route.pick("hard", fake=st)
-            self.assertIn(res["model"], ("gemini-4-argon-high", "gpt-6.1-sol"), res["message"])
+            self.assertEqual(res["model"], "gemini-4-neon-xhigh", res["message"])
             # No agy or Codex model at all: a Claude subagent on the newest Fable.
             st["agy_models"] = []
             st["codex_models"] = {"result": {"data": [], "nextCursor": None}}
             res = route.pick("hard", fake=st)
             self.assertEqual((res["provider"], res["model"]), ("claude-subscription", "claude-fable-5-2"), res["message"])
 
-    def test_argon_roles_take_neon_when_agy_offers_it(self):
-        # Gemini 4 Neon replaces Argon on paid Antigravity plans; hard keeps Carbon first, Neon next.
+    def test_neon_roles_take_neon_when_agy_offers_it(self):
+        # Gemini 4 Neon in place of Argon, which left Antigravity on 30 November 2026; hard keeps Carbon first, Neon next.
         st = self.state()
         st["agy_models"] = ["gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-neon-xhigh",
-                            "gemini-4-argon-high", "gemini-4-hydrogen-high", "gemini-3.8-flash-high"]
+                            "gemini-4-hydrogen-high"]
         with mock.patch.dict(os.environ, {"ASK_ROLES": route.ROLES_PATH, "ASK_CONTEXT": "personal"}):
             for role in ("review", "writer", "code-writer", "analysis", "hard"):
                 res = route.pick(role, fake=st)
@@ -2244,10 +2244,11 @@ class ProviderTests(unittest.TestCase):
             st["agy_models"].append("gemini-4-carbon-high")
             res = route.pick("hard", fake=st)
             self.assertEqual(res["model"], "gemini-4-carbon-high", res["message"])
-            # A free account without Neon: Argon (or GPT-6.1) as before.
-            st["agy_models"] = ["gemini-4-argon-high", "gemini-3.8-flash-high"]
+            # A free account (Hydrogen only since 30 November 2026): review takes Hydrogen.
+            st["agy_models"] = ["gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh"]
+            st["codex_models"] = {"result": {"data": [], "nextCursor": None}}
             res = route.pick("review", fake=st)
-            self.assertIn(res["model"], ("gemini-4-argon-high", "gpt-6.1-sol"), res["message"])
+            self.assertEqual(res["model"], "gemini-4-hydrogen-xhigh", res["message"])
 
     def test_plan_and_code_takes_an_orchestrator_by_its_id_or_its_label(self):
         # Antigravity's Orchestrator: a planner (Neon, Carbon or Argon) and Hydrogen, no effort levels. Its id is not in
@@ -2284,11 +2285,11 @@ class ProviderTests(unittest.TestCase):
             agy.run("agy", "gemini-4-neon-low", "high", "Q")
             self.assertEqual(broker_call.call_args.args[1], "gemini-4-neon-high")
 
-    def test_flash_roles_take_hydrogen_when_agy_offers_it(self):
-        # Gemini 4 Hydrogen replaces 3.8 Flash, but only on paid Antigravity plans: Flash stays as the fallback.
+    def test_fast_roles_take_hydrogen_when_agy_offers_it(self):
+        # Gemini 4 Hydrogen in place of 3.8 Flash, which left Antigravity on 30 November 2026.
         st = self.state()
         st["agy_models"] = ["gemini-4-hydrogen-low", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-high",
-                            "gemini-4-hydrogen-xhigh", "gemini-3.8-flash-low", "gemini-3.8-flash-high"]
+                            "gemini-4-hydrogen-xhigh"]
         st["codex_models"] = {"result": {"data": [], "nextCursor": None}}
         st["ollama_models"] = []  # first-read and draft go local first; here the GPU has nothing pulled
         with mock.patch.dict(os.environ, {"ASK_ROLES": route.ROLES_PATH, "ASK_CONTEXT": "personal"}):
@@ -2297,9 +2298,6 @@ class ProviderTests(unittest.TestCase):
                 self.assertTrue(res["model"].startswith("gemini-4-hydrogen-"), (role, res["message"]))
             res = route.pick("draft", fake=st)
             self.assertEqual(res["model"], "gemini-4-hydrogen-medium", res["message"])
-            st["agy_models"] = ["gemini-3.8-flash-low", "gemini-3.8-flash-high"]
-            res = route.pick("draft", fake=st)
-            self.assertEqual(res["model"], "gemini-3.8-flash-low", res["message"])
 
     def test_codex_efforts_from_its_live_list(self):
         codex = providers.get("codex", fake=self.state())

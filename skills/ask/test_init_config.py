@@ -208,8 +208,8 @@ class RolesTests(unittest.TestCase):
     def test_a_role_with_only_a_subagent_is_never_filled_and_a_fitting_machine_changes_nothing(self):
         self.defaults["roles"]["sub"] = {"prefer": [{"provider": "claude-subscription", "family": "claude-sonnet*"}]}
         self.assertNotIn("sub", self.propose())
-        self.fake["agy_models"] = ["gemini-4-argon-high", "gemini-3.8-flash-high", "gemini-3.8-flash-low"]
-        self.fake["codex_models"] = {"result": {"data": [{"id": "gpt-6.1-sol", "supportedReasoningEfforts":
+        self.fake["agy_models"] = ["gemini-4-neon-xhigh", "gemini-4-hydrogen-xhigh", "gemini-4-hydrogen-low"]
+        self.fake["codex_models"] = {"result": {"data": [{"id": "gpt-6.2-sol", "supportedReasoningEfforts":
                                                           [{"reasoningEffort": "high"}]}]}}
         self.fake["ollama_models"] = ["qwen3:14b", "gemma4:12b", "gpt-oss:20b"]
         self.assertNotIn("review", self.propose())
