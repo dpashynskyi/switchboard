@@ -41,7 +41,7 @@ def canon(value):
 
 
 def row_label(row, shared=None):
-    """A role row as one line: 'gemini-4-argon* · agy · effort >=high', or 'any of: a | b · effort >=high'."""
+    """A role row as one line: 'gemini-4-neon* · agy · effort >=high', or 'any of: a | b · effort >=high'."""
     if isinstance(row, str):
         return row
     if not isinstance(row, dict):

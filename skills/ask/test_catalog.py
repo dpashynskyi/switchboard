@@ -98,7 +98,7 @@ class CatalogTests(unittest.TestCase):
         # Before agy offers it, each variant is said once, for the role that wishes for it.
         report = catalog.check(fake=state(agy=ARGON + NEON), rules=self.rules, now=5000)
         self.assertEqual({w for w in self.wishes(report) if "orchestrator" in w[1]},
-                         {("plan-and-code", f"*orchestrator*{p}*") for p in ("neon", "carbon", "argon")})
+                         {("plan-and-code", f"*orchestrator*{p}*") for p in ("neon", "carbon")})
 
     def test_new_and_gone_after_the_first_look_and_seen_by_the_user(self):
         first = catalog.check(fake=state(agy=ARGON), rules=self.rules, now=1000)

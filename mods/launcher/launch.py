@@ -41,7 +41,7 @@ EFFORT_PICK = ("high", "medium", "xhigh", "low", "max")
 
 
 def _model_ids(row):
-    """The ids a launch takes for one inventory row: agy names a model with its effort (gemini-4-argon-high), one id
+    """The ids a launch takes for one inventory row: agy names a model with its effort (gemini-4-neon-xhigh), one id
     per family at the effort its roles use, else high; the others take the row's id."""
     ids = row.get("ids") or {}
     if not ids:

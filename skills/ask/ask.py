@@ -1,7 +1,7 @@
 """Pass the user's question to another model, word for word, and print its answer as it came: the models of the Antigravity CLI
 (`agy`, a Google account's quota), Codex (ChatGPT plan), and the local ones on Ollama.
 
-    python ~/switchboard/skills/ask/ask.py gemini-3.8-flash-high "Why ..."
+    python ~/switchboard/skills/ask/ask.py gemini-4-hydrogen-high "Why ..."
     python ~/switchboard/skills/ask/ask.py --role review --file plan.md "Review this"
     python ~/switchboard/skills/ask/ask.py claude-opus-5-5-high --tokens 120000 "Question" # override token estimate
     python ~/switchboard/skills/ask/ask.py claude-opus-5-5-high --force "Question" # run even if estimate crosses floor

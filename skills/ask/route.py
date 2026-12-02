@@ -2732,7 +2732,7 @@ def filter_role(raw_list, keep):
 
 
 # --- Roles as wishes ---
-# A role row names a model by its id ({"provider", "model"}) or wishes for one: {"family": "gemini-4-argon*", "effort":
+# A role row names a model by its id ({"provider", "model"}) or wishes for one: {"family": "gemini-4-neon*", "effort":
 # ">=high"}, with an optional "provider". A wish is matched against the live inventory when the role is called, so a new
 # version that fits the glob is taken without an edit, and a machine without the provider says so and goes on. After the
 # match a role is an ordinary list of ids: any groups, pinned, local_only, never, experience, score, traits and capabilities

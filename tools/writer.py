@@ -161,7 +161,7 @@ def parser(legacy_agy=False):
     ap.add_argument("--preset", help="active preset (weighted presets are shadow only)")
     ap.add_argument("--cwd", required=legacy_agy, help="the folder the writer works in")
     ap.add_argument("--brief", help="the brief, a file the writer is told to read and follow")
-    ap.add_argument("--model", help=("agy model id (default: gemini-4-argon-high); with --continue, the journal's unless given"
+    ap.add_argument("--model", help=("agy model id (default: the writer role's pick); with --continue, the journal's unless given"
                                    if legacy_agy else "model id; with --continue, the journal's unless given"))
     ap.add_argument("--tokens", type=int, default=None, help="override estimated billed tokens for pre-run fit and reservation")
     ap.add_argument("--needs", type=route.parse_needs, default=[], help="comma-separated needs: python, engine, big-files")

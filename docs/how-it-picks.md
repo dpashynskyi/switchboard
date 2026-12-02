@@ -3,7 +3,7 @@
 `ask.py --role review ...` (and `writer.py --role ...`) walk the role's rows in `roles.json` and take the first model
 that may go and should go. Every model passed over is said on stderr as `[passed over: <model>: <why>]`.
 
-1. **Wishes become ids.** A row `{"family": "gemini-4-argon*", "effort": ">=high"}` is matched against what this machine
+1. **Wishes become ids.** A row `{"family": "gemini-4-neon*", "effort": ">=high"}` is matched against what this machine
    offers right now (each provider's live list, each Codex account's own). Several matches of one row are equally fit;
    the newest version comes first. No match: `... is not on this machine` or `no model on this machine matches`.
    Such a row is also said before any call: the model catalog (`skills/ask/catalog.py`) compares every role row with

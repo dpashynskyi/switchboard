@@ -45,7 +45,7 @@ def sort_efforts(efforts):
 
 
 def split_agy_id(model_id):
-    """'gemini-4-argon-high' -> ('gemini-4-argon', 'high'); an id without an effort suffix -> (id, None)."""
+    """'gemini-4-neon-xhigh' -> ('gemini-4-neon', 'xhigh'); an id without an effort suffix -> (id, None)."""
     m = _AGY_EFFORT.match(str(model_id or ""))
     return (m.group("family"), m.group("effort")) if m else (str(model_id or ""), None)
 
@@ -208,7 +208,7 @@ class AgyAdapter(Adapter):
         return [{"id": "agy", "where": "~/.gemini", "email": None, "active": True}]
 
     def models(self, account=None, force_refresh=False):
-        """Each agy id is one model at one effort ('gemini-4-argon-high'): grouped here by family, the efforts beside it."""
+        """Each agy id is one model at one effort ('gemini-4-neon-xhigh'): grouped here by family, the efforts beside it."""
         ok, items = route.fetch_agy_models(agy_path=self.path(), force_refresh=force_refresh, fake=self.fake)
         if not ok:
             items = self.from_roles()

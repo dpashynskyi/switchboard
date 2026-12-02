@@ -1,5 +1,5 @@
 {
-  "_comment": "The default roles of switchboard: each row wishes for a model family (a glob over the ids `ask.py --list` shows) at a minimal effort, matched against what this machine offers when the role is called. Edit the order to taste; a row may also name an id: {\"provider\": \"agy\", \"model\": \"gemini-4-argon-high\"}.",
+  "_comment": "The default roles of switchboard: each row wishes for a model family (a glob over the ids `ask.py --list` shows) at a minimal effort, matched against what this machine offers when the role is called. Edit the order to taste; a row may also name an id: {\"provider\": \"agy\", \"model\": \"gemini-4-neon-xhigh\"}.",
   "presets": {
     "manual": {},
     "thrifty": {"time": 0.2, "cost": 1.5},
@@ -21,24 +21,12 @@
           "effort": "high..xhigh"
         },
         {
-          "any": [
-            {
-              "family": "gemini-4-argon*"
-            },
-            {
-              "family": "gpt-6.2*",
-              "effort": "high..xhigh"
-            }
-          ],
-          "effort": ">=high"
+          "family": "gpt-6.2*",
+          "effort": "high..xhigh"
         },
         {
           "family": "gemini-4-hydrogen*",
           "effort": "high..xhigh"
-        },
-        {
-          "family": "gemini-3.8-flash*",
-          "effort": ">=high"
         }
       ],
       "score": {
@@ -63,10 +51,6 @@
               "effort": "high..xhigh"
             },
             {
-              "family": "gemini-3.8-flash*",
-              "effort": ">=high"
-            },
-            {
               "family": "gpt-6.2*",
               "effort": "medium..high"
             }
@@ -75,10 +59,6 @@
         {
           "family": "gemini-4-neon*",
           "effort": "high..xhigh"
-        },
-        {
-          "family": "gemini-4-argon*",
-          "effort": ">=high"
         },
         {
           "family": "claude-sonnet*",
@@ -106,10 +86,6 @@
         {
           "family": "gemini-4-hydrogen*",
           "effort": "high..xhigh"
-        },
-        {
-          "family": "gemini-3.8-flash*",
-          "effort": ">=high"
         }
       ],
       "score": {
@@ -137,10 +113,6 @@
         {
           "family": "gemini-4-hydrogen*",
           "effort": "<=medium"
-        },
-        {
-          "family": "gemini-3.8-flash*",
-          "effort": "<=medium"
         }
       ],
       "score": {
@@ -162,16 +134,8 @@
           "effort": "high..xhigh"
         },
         {
-          "any": [
-            {
-              "family": "gpt-6.2*",
-              "effort": "high..xhigh"
-            },
-            {
-              "family": "gemini-4-argon*"
-            }
-          ],
-          "effort": ">=high"
+          "family": "gpt-6.2*",
+          "effort": "high..xhigh"
         },
         {
           "family": "claude-sonnet*",
@@ -203,17 +167,9 @@
           "effort": "high..xhigh"
         },
         {
-          "any": [
-            {
-              "family": "gpt-6*",
-              "provider": "codex",
-              "effort": "high..xhigh"
-            },
-            {
-              "family": "gemini-4-argon*"
-            }
-          ],
-          "effort": ">=high"
+          "family": "gpt-6*",
+          "provider": "codex",
+          "effort": "high..xhigh"
         },
         {
           "family": "claude-sonnet*",
@@ -249,16 +205,8 @@
           "effort": "high..xhigh"
         },
         {
-          "any": [
-            {
-              "family": "gpt-6.2*",
-              "effort": "high..xhigh"
-            },
-            {
-              "family": "gemini-4-argon*"
-            }
-          ],
-          "effort": ">=high"
+          "family": "gpt-6.2*",
+          "effort": "high..xhigh"
         },
         {
           "family": "claude-sonnet*",
@@ -296,16 +244,8 @@
           "effort": "high..xhigh"
         },
         {
-          "any": [
-            {
-              "family": "gpt-6.2*",
-              "effort": "high..xhigh"
-            },
-            {
-              "family": "gemini-4-argon*"
-            }
-          ],
-          "effort": ">=high"
+          "family": "gpt-6.2*",
+          "effort": "high..xhigh"
         },
         {
           "family": "claude-opus*",
@@ -346,24 +286,12 @@
           "provider": "agy"
         },
         {
-          "family": "*orchestrator*argon*",
-          "provider": "agy"
-        },
-        {
           "family": "gemini-4-neon*",
           "effort": "high..xhigh"
         },
         {
-          "any": [
-            {
-              "family": "gpt-6.2*",
-              "effort": "high..xhigh"
-            },
-            {
-              "family": "gemini-4-argon*"
-            }
-          ],
-          "effort": ">=high"
+          "family": "gpt-6.2*",
+          "effort": "high..xhigh"
         },
         {
           "family": "claude-sonnet*",
