@@ -68,6 +68,7 @@ def journal_batches(path, state, machine):
                 if not isinstance(row, dict):
                     raise ValueError()
                 row.pop("log", None)
+                row.pop("cwd", None)  # the folder stays in the local journal; the project tag goes out
                 row_bytes = len(canonical(row).encode("utf-8"))
                 if row_bytes + envelope_bytes > MAX_BODY:
                     raise ValueError()

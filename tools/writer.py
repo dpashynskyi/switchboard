@@ -176,6 +176,7 @@ def parser(legacy_agy=False):
     ap.add_argument("--allow-never", action="store_true", help="allow a model in roles.json's never list")
     ap.add_argument("--role", default=None,
                     help="the workload's role in roles.json (default: writer; analysis, engine-writer, ...)")
+    ap.add_argument("--tag", help="project tag for the journal's token accounting (default: ASK_TAG, else project_paths by --cwd)")
     ap.add_argument("--max-tokens", type=int, default=None,
                     help="hard stop: the writer is stopped once this run's billed tokens (fresh + cached x w) pass N; "
                          "carry on with --continue")
@@ -511,6 +512,11 @@ def main(argv=None, legacy_agy=False):
         sys.exit("--brief is needed for a new writer")
     color_out, color_err = route.use_color(sys.stdout), route.use_color(sys.stderr)
     cwd = os.path.abspath(a.cwd)
+
+    def route_journal(*args, **kw):
+        # Every row of this run carries its --tag and the folder the work is for (the tag resolves from it).
+        return route.journal(*args, project=a.tag, cwd=cwd, **kw)
+
     venvs = [os.path.join(cwd, ".venv", "Scripts", "python.exe"), os.path.join(cwd, ".venv", "bin", "python")]
     # On Windows the full path of this interpreter, not a bare `python`: Codex's sandbox account does not search PATH the
     # way a shell does (the first `python` there is the WindowsApps alias, which it cannot start).
@@ -539,14 +545,14 @@ def main(argv=None, legacy_agy=False):
         if not chk["ok"]:
             if chk["status"] == "policy":
                 print(route.red(chk["reason"], color_err), file=sys.stderr)
-                route.journal(script, role, a.model, chk.get("provider"), a.model, status="refused",
+                route_journal(script, role, a.model, chk.get("provider"), a.model, status="refused",
                               context=chk.get("context"), account=chk.get("account"))
                 sys.exit(route.EXIT_POLICY)
             if chk["status"] in ("never", "not_offered", "error", "ambiguous", "cannot"):
                 print(route.red(chk["reason"], color_err), file=sys.stderr)
                 sys.exit(2)
             print(route.red(f"{chk['reason']}; use a Claude subagent ({subagent})", color_err), file=sys.stderr)
-            route.journal(script, role, a.model, chk.get("provider"), a.model,
+            route_journal(script, role, a.model, chk.get("provider"), a.model,
                           seconds=0.0, status="quota", pool=chk.get("pool"), preset=active["preset"])
             sys.exit(6)
         decision = dict(chk, preset=active["preset"])
@@ -560,13 +566,13 @@ def main(argv=None, legacy_agy=False):
         if decision.get("fallback") or not decision.get("picked"):
             print(route.yellow(decision.get("message") or f"use a Claude subagent ({subagent})", color_err), file=sys.stderr)
             if decision.get("fallback"):
-                route.journal(script, role, decision.get("model"), decision.get("provider"), decision.get("model"),
+                route_journal(script, role, decision.get("model"), decision.get("provider"), decision.get("model"),
                               seconds=0.0, status="fallback", pool=decision.get("pool"), **_score_kw(decision))
             sys.exit(decision.get("exit_code", 6))
     model, provider = decision["model"], decision["provider"]
     if provider == "claude-subscription":
         print(route.yellow(f"use a Claude subagent ({model})", color_err), file=sys.stderr)
-        route.journal(script, role, model, provider, model, status="fallback", pool=decision.get("pool"), **_score_kw(decision))
+        route_journal(script, role, model, provider, model, status="fallback", pool=decision.get("pool"), **_score_kw(decision))
         return 6
     if provider not in ("agy", "codex"):
         ap.error("writers require an agy or codex model")
@@ -666,7 +672,7 @@ def main(argv=None, legacy_agy=False):
     res_entry = route.reserve_quota(script, role, provider, model, tokens=a.tokens, rules=rules, cs=cs_before, force=a.force)
     if res_entry and res_entry.get("refused"):
         print(route.red(res_entry["refused"] + " (--force runs anyway)", color_err), file=sys.stderr)
-        route.journal(script, role, model, provider, model, seconds=0.0, status="quota", pool=pname)
+        route_journal(script, role, model, provider, model, seconds=0.0, status="quota", pool=pname)
         return 6
     try:
         with open(base + ".progress.txt", "w", encoding="utf-8") as pf, open(base + ".events.jsonl", "w", encoding="utf-8") as ef:
@@ -904,7 +910,7 @@ def main(argv=None, legacy_agy=False):
     quota = not stopped and not expired and (codex.quota or (not answered and route.is_quota_error(returncode or 1, "\n".join(other))))
     status = "capped" if stopped else "deadline" if expired else "quota" if quota else ("error" if returncode or codex.failed else "ok")
     comment_kw, comment_lines = _comment_result(cwd, before, base, comment_error)
-    route.journal(script, role, model, provider, model, tokens=tokens, seconds=elapsed, status=status,
+    route_journal(script, role, model, provider, model, tokens=tokens, seconds=elapsed, status=status,
                   log=raw_log_path, pool=pname, before=before_fracs, after=after_fracs,
                   conversation=conv_id, conversation_tokens=conv_tokens, rules=rules, **pol_kw, **comment_kw)
     print(result.get("response", result.get("raw", "")))

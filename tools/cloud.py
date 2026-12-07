@@ -219,7 +219,7 @@ def cmd_start(a):
     if not pol.get("allowed"):
         say(pol.get("reason") or "refused by the context policy", tone="red")
         route.journal(SCRIPT, "cloud", MODEL, PROVIDER, MODEL, status="refused", context=context["context"],
-                      account=pol.get("account"))
+                      account=pol.get("account"), cwd=cwd)
         return route.EXIT_POLICY
     rules = route.load_roles()
     low = low_windows(rules)
@@ -227,7 +227,7 @@ def cmd_start(a):
         for label, window, left in low:
             say(f"{label} {window}: {left * 100:.0f}% left, under the floor (--force starts anyway)", tone="red")
         route.journal(SCRIPT, "cloud", MODEL, PROVIDER, MODEL, status="quota", context=context["context"],
-                      account=pol.get("account"))
+                      account=pol.get("account"), cwd=cwd)
         return EXIT_QUOTA
     prompt = build_prompt(a.brief, a.text)
     branch = None
@@ -251,7 +251,7 @@ def cmd_start(a):
     if code != 0 or not (sid or url):
         say(f"cloud session did not start (exit {code}): {out.strip()[-500:]}", tone="red")
         route.journal(SCRIPT, "cloud", MODEL, PROVIDER, MODEL, seconds=seconds, status="error", context=context["context"],
-                      account=pol.get("account"))
+                      account=pol.get("account"), cwd=cwd)
         return EXIT_FAIL
     rows = load_sessions()
     rows.append({"id": sid, "url": url, "via": "routine " + a.routine if a.routine else "cli", "cwd": cwd, "branch": branch,
@@ -259,7 +259,7 @@ def cmd_start(a):
                  "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started)), "messages": 1})
     save_sessions(rows)
     route.journal(SCRIPT, "cloud", MODEL, PROVIDER, MODEL, seconds=seconds, status="ok", conversation=sid,
-                  context=context["context"], account=pol.get("account"))
+                  context=context["context"], account=pol.get("account"), cwd=cwd)
     print(url or sid)
     if sid:
         say(f"[cloud session {sid}: carry on with cloud.py send {sid} \"...\"]", tone="dim")
@@ -282,7 +282,7 @@ def cmd_send(a):
     if code != 0:
         say(f"follow-up not sent (exit {code}): {out.strip()[-500:]}", tone="red")
         route.journal(SCRIPT, "cloud", MODEL, PROVIDER, MODEL, seconds=seconds, status="error", conversation=sid,
-                      context=context["context"], account=pol.get("account"))
+                      context=context["context"], account=pol.get("account"), cwd=cwd)
         return EXIT_FAIL
     _, url = parse_session(out)
     if row is not None:
@@ -290,7 +290,7 @@ def cmd_send(a):
         row["url"] = row.get("url") or url
         save_sessions(rows)
     route.journal(SCRIPT, "cloud", MODEL, PROVIDER, MODEL, seconds=seconds, status="ok", conversation=sid,
-                  context=context["context"], account=pol.get("account"))
+                  context=context["context"], account=pol.get("account"), cwd=cwd)
     print(url or (row or {}).get("url") or sid)
     return 0
 

@@ -1297,7 +1297,7 @@ class WriterTests(unittest.TestCase):
                                   "model_reasoning_effort=high", "--json", "-o", "answer", "--", "follow-up"])
         expected_flags = {"--help", "--cwd", "--brief", "--model", "--tokens", "--force", "--python", "--add-dir",
                           "--continue", "--log", "--engine", "--allow-never", "--max-tokens", "--role", "--needs",
-                          "--deadline", "--preset"}
+                          "--deadline", "--preset", "--tag"}
         self.assertEqual({flag for action in writer.parser(True)._actions for flag in action.option_strings
                           if flag.startswith("--")}, expected_flags)
 
@@ -1326,9 +1326,9 @@ class WriterTests(unittest.TestCase):
                     return proc
 
                 args = ["--legacy-cli", "--cwd", tmp, "--log", log, "--add-dir", HERE]
-                args += (["--model", "gpt-6.1-sol", "--codex", "--continue", "writer-thread", "Continue"] if resume
-                         else ["--brief", os.path.join(tmp, "brief.md")])
-                with mock.patch.dict(os.environ, {"ASK_ROUTE_FAKE": json.dumps(state), "NO_COLOR": "1"}), \
+                args += (["--model", "gpt-6.1-sol", "--codex", "--continue", "writer-thread", "Continue", "--tag", "Side"]
+                         if resume else ["--brief", os.path.join(tmp, "brief.md")])
+                with mock.patch.dict(os.environ, {"ASK_ROUTE_FAKE": json.dumps(state), "NO_COLOR": "1", "ASK_TAG": ""}), \
                      mock.patch.object(route, "JOURNAL_PATH", journal_path), \
                      mock.patch.object(route, "codex_path", return_value="fake-codex"), \
                      mock.patch.object(writer.subprocess, "Popen", side_effect=launch_command) as launch, \
@@ -1367,6 +1367,8 @@ class WriterTests(unittest.TestCase):
                 self.assertIn("weekly", row["after"])
                 self.assertTrue(os.path.isfile(row["log"]))
                 self.assertNotIn("conversation_tokens", row)
+                # The row is for the writer's --cwd, whatever folder the writer was started in, and carries --tag.
+                self.assertEqual((row["cwd"], row["project"]), (os.path.abspath(tmp), "side" if resume else "untagged"))
 
     def test_failed_event_and_failed_launch_release_and_journal(self):
         for failure in (OSError("cannot start CLI"), None):

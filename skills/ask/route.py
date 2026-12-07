@@ -284,23 +284,35 @@ def load_machine(path=None, fake=None):
     return data if isinstance(data, dict) else {"_error": f"{p}: not a JSON object"}
 
 
-def context_by_path(cwd, machine):
-    """machine.json "context_paths" ({"~/work": "work", "~": "personal"}): the longest folder holding cwd wins.
-    For sessions direnv never reached, such as Claude Desktop's. None when no rule fits."""
-    rules = (machine or {}).get("context_paths")
+def longest_holding(cwd, rules, word):
+    """A {folder: value} rule map (machine.json "context_paths", "project_paths"): (word, folder) of the longest folder
+    that holds cwd (links resolved, ~ expanded, case as the OS compares it). word(value) gives the rule's word, or None
+    to skip the rule. None when no rule fits."""
     if not isinstance(rules, dict) or not cwd:
         return None
     here = os.path.normcase(os.path.realpath(os.path.expanduser(str(cwd))))
     best = None
-    for folder, ctx in rules.items():
-        ctx = str(ctx).strip().lower()
-        if ctx not in CONTEXTS:
-            continue
+    for folder, value in rules.items():
+        w = word(value)
+        if not w or not str(folder).strip():
+            continue  # an empty folder would read as the cwd itself
         root = os.path.normcase(os.path.realpath(os.path.expanduser(str(folder))))
         if here == root or here.startswith(root.rstrip(os.sep) + os.sep):
             if best is None or len(root) > len(best[0]):
-                best = (root, ctx, folder)
-    return None if best is None else {"context": best[1], "folder": best[2]}
+                best = (root, w, folder)
+    return None if best is None else (best[1], best[2])
+
+
+def _context_word(value):
+    ctx = str(value).strip().lower()
+    return ctx if ctx in CONTEXTS else None
+
+
+def context_by_path(cwd, machine):
+    """machine.json "context_paths" ({"~/work": "work", "~": "personal"}): the longest folder holding cwd wins.
+    For sessions direnv never reached, such as Claude Desktop's. None when no rule fits."""
+    hit = longest_holding(cwd, (machine or {}).get("context_paths"), _context_word)
+    return None if hit is None else {"context": hit[0], "folder": hit[1]}
 
 
 CONTEXT_MARKER = ".switchboard-context"
@@ -362,6 +374,40 @@ def resolve_context(flag=None, env=None, cwd=None, machine=None):
     why = f"{source}={raw!r} is not work or personal" if source else "ASK_CONTEXT is not set"
     return {"context": "work", "source": source or "default", "strict_default": True, "raw": raw,
             "note": f"{why}: treated as work"}
+
+
+UNTAGGED = "untagged"
+
+
+def _tag_word(value):
+    """A project tag is any non-empty word, stripped and lowered; None for nothing."""
+    word = str(value).strip().lower() if value is not None else ""
+    return word or None
+
+
+def resolve_project(flag=None, env=None, cwd=None, machine=None):
+    """The project tag for token accounting: --tag first, then ASK_TAG, then the folder by machine.json
+    "project_paths" ({"~/work/districtcyber": "work"}, the longest folder holding cwd wins), else "untagged".
+    With env given (tests), machine is read only when it is given too, as in resolve_context."""
+    real = env is None
+    env = os.environ if env is None else env
+    word = _tag_word(flag)
+    if word:
+        return {"project": word, "source": "--tag"}
+    word = _tag_word(env.get("ASK_TAG"))
+    if word:
+        return {"project": word, "source": "ASK_TAG"}
+    if machine is None and real:
+        machine = load_machine()
+    if cwd is None:
+        try:
+            cwd = os.getcwd()
+        except OSError:  # the folder was removed under us: no folder rule can hold it
+            cwd = None
+    hit = longest_holding(cwd, (machine or {}).get("project_paths"), _tag_word)
+    if hit:
+        return {"project": hit[0], "source": "project_paths", "folder": hit[1]}
+    return {"project": UNTAGGED, "source": "default"}
 
 
 def _context_dict(context):
@@ -3995,10 +4041,15 @@ def notify_stats(throttle_s=0):
 
 def journal(script, role, name, provider, model, tokens=None, seconds=0.0, status="ok", log=None,
             pool=None, before=None, after=None, conversation=None, conversation_tokens=None, journal_path=None,
-            context=None, account=None, crossed=None, why=None, rules=None, score_pick=None, score_notes=None, score_table=None, preset="manual", preset_picks=None, comments=None):
+            context=None, account=None, crossed=None, why=None, rules=None, score_pick=None, score_notes=None, score_table=None, preset="manual", preset_picks=None, comments=None,
+            project=None, cwd=None):
     """Write one JSON line to ~/.cache/ask/usage.jsonl with model, tokens, and CLI pool before/after
     and carried-on conversation_tokens/conversation.
+    cwd: the folder the work is for (default: the process's own); project: the --tag value, else resolved by
+    resolve_project from ASK_TAG or that folder. Every row carries both.
     """
+    folder = _journal_folder(cwd)
+    project = resolve_project(flag=project, cwd=folder)["project"]
     p = journal_path or JOURNAL_PATH
     os.makedirs(os.path.dirname(p), exist_ok=True)
     model = model or name
@@ -4038,6 +4089,8 @@ def journal(script, role, name, provider, model, tokens=None, seconds=0.0, statu
     entry["tokens"].update(fresh=unit["fresh"], billed=unit["billed"])
     if tok.get("cached_in") is not None:
         entry["tokens"]["cached_in"] = tok["cached_in"]
+    if tok.get("cache_write") is not None:
+        entry["tokens"]["cache_write"] = tok["cache_write"]  # Claude's cache writes: kept for limits.py --tokens
     if conversation is not None:
         entry["conversation"] = conversation
     if pool is not None:
@@ -4054,10 +4107,22 @@ def journal(script, role, name, provider, model, tokens=None, seconds=0.0, statu
         entry["crossed"] = bool(crossed)  # true: work context, personal account (work_ok);
     if why is not None:
         entry["why"] = why  # "expires_first": its quota burns first among targets equally fit
+    entry["project"] = project
+    entry["cwd"] = folder
     with open(p, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     notify_stats()
     return entry
+
+
+def _journal_folder(cwd=None):
+    """The absolute folder a journal row is for: cwd when given, else the process's own ("" when it is gone)."""
+    if cwd:
+        return os.path.abspath(os.path.expanduser(str(cwd)))
+    try:
+        return os.getcwd()
+    except OSError:
+        return ""
 
 
 def journal_event(kind, journal_path=None, **fields):

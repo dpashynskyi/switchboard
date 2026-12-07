@@ -440,8 +440,13 @@ def ask_claude(model, text, carry_on, timeout_s, effort=None):
     out = str(reply.get("result") or "").strip()
     session = reply.get("session_id")
     usage = reply.get("usage") or {}
-    tokens = {"input": usage.get("input_tokens"), "output": usage.get("output_tokens")}
+    # The journal reads in/out (as every other path gives them); total is in + out, as journal() counts it.
+    tokens = {"in": usage.get("input_tokens"), "out": usage.get("output_tokens")}
     tokens["total"] = sum(v for v in tokens.values() if isinstance(v, int))
+    if usage.get("cache_read_input_tokens") is not None:
+        tokens["cached_in"] = usage.get("cache_read_input_tokens")
+    if usage.get("cache_creation_input_tokens") is not None:
+        tokens["cache_write"] = usage.get("cache_creation_input_tokens")
     failed = bool(reply.get("is_error")) or code != 0
     quota = failed and (route.is_quota_error(code, out) or route.is_quota_error(code, stderr))
     status = "quota" if quota else "timeout" if code == 4 and "timed out" in stderr else (
@@ -951,6 +956,16 @@ def print_presets(active, context, rules=None, fake=None):
     return 0
 
 
+TAG = None  # --tag of this run, set once in main; None: the journal resolves ASK_TAG or the folder's project_paths
+
+
+def route_journal(*args, **kw):
+    """route.journal with this run's --tag, so every row (refusals and fallbacks too) carries the same project."""
+    if TAG is not None:
+        kw.setdefault("project", TAG)
+    return route.journal(*args, **kw)
+
+
 def _policy_kw(decision):
     """What the journal keeps of the policy for a call that went out."""
     kw = {"context": decision.get("context"), "account": decision.get("account"), "crossed": bool(decision.get("crossed"))}
@@ -988,7 +1003,7 @@ def _say_account(decision, color):
 
 
 def _refused(script, role, decision, ctx):
-    route.journal(script, role, decision.get("model"), decision.get("provider"), decision.get("model"),
+    route_journal(script, role, decision.get("model"), decision.get("provider"), decision.get("model"),
                   seconds=0.0, status="refused", context=ctx["context"], account=decision.get("account"))
     return route.EXIT_POLICY
 
@@ -1148,6 +1163,8 @@ def print_list(agy, ollama, notes=False, ctx=None, refresh=False):
 
 
 def main():
+    global TAG
+    TAG = None
     LAST_REASONING.clear()
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1168,20 +1185,22 @@ def main():
         d.add_argument("--out", required=True, help="where the image goes (its extension is the image's own)")
         d.add_argument("--timeout", type=int, default=400)
         d.add_argument("--context", help="work or personal (default: ASK_CONTEXT; unknown is work)")
+        d.add_argument("--tag", help="project tag for the journal (default: ASK_TAG, else project_paths by folder)")
         b = d.parse_args()
+        TAG = b.tag
         dctx = route.resolve_context(b.context)
         pol = route.policy_for("agy", context=dctx)
         color = route.use_color(sys.stderr)
         if not pol["allowed"]:
             print(route.red(f"draw: refused by policy: {pol['reason']}", color), file=sys.stderr)
-            route.journal("ask.py", None, "image-generator", "agy", "image-generator", status="refused",
+            route_journal("ask.py", None, "image-generator", "agy", "image-generator", status="refused",
                           context=dctx["context"], account=pol["account"])
             return route.EXIT_POLICY
         if pol["crossed"]:
             print(route.yellow(f"[{route.crossing_line(pol)}]", color), file=sys.stderr)
         t0 = time.time()
         code, out = draw(agy, " ".join(b.text), b.out, b.timeout)
-        route.journal("ask.py", None, "image-generator", "agy", "image-generator", seconds=time.time() - t0,
+        route_journal("ask.py", None, "image-generator", "agy", "image-generator", seconds=time.time() - t0,
                       status="ok" if code == 0 else "error", context=dctx["context"], account=pol["account"],
                       crossed=bool(pol["crossed"]))
         print(out)
@@ -1239,6 +1258,7 @@ def main():
                    help="the model catalog: role rows the live lists do not have, new and gone models (exit 1 if a row is missing)")
     p.add_argument("--refresh", action="store_true", help="with --list or --models: read the providers' live lists again, past their caches")
     p.add_argument("--context", help="work or personal; over ASK_CONTEXT; anything else is work (the strict side)")
+    p.add_argument("--tag", help="project tag for the journal's token accounting (default: ASK_TAG, else project_paths by folder)")
     p.add_argument("--notes", action="store_true", help="include model capabilities and recent writer verdicts in --list")
     p.add_argument("--context-here", metavar="WORK|PERSONAL",
                    help="write .switchboard-context in this folder: it and every folder under it are that context")
@@ -1251,6 +1271,7 @@ def main():
     p.add_argument("--needs", type=route.parse_needs, default=[], help="comma-separated needs: python, engine, big-files")
     # Model IDs and question words may surround flags.
     a = p.parse_intermixed_args()
+    TAG = a.tag
     try:
         active = route.resolve_preset(a.preset)
     except ValueError as error:
@@ -1398,7 +1419,7 @@ def main():
                 for r in passed_over:
                     print(route.dim(f"[passed over: {r}]", err_color), file=sys.stderr)
                 print(route.yellow(decision["message"], err_color), file=sys.stderr)
-                route.journal("ask.py", a.role, decision.get("model"), decision.get("provider"), decision.get("model"),
+                route_journal("ask.py", a.role, decision.get("model"), decision.get("provider"), decision.get("model"),
                               seconds=0.0, status="fallback", pool=decision.get("pool"), **_policy_kw(decision))
                 return decision.get("exit_code", 6)
 
@@ -1412,7 +1433,7 @@ def main():
                 for r in passed_over:
                     print(route.dim(f"[passed over: {r}]", err_color), file=sys.stderr)
                 print(route.red(decision["message"], err_color), file=sys.stderr)
-                route.journal("ask.py", a.role, decision.get("model"), decision.get("provider") or "ollama", decision.get("model"),
+                route_journal("ask.py", a.role, decision.get("model"), decision.get("provider") or "ollama", decision.get("model"),
                               seconds=0.0, status="unsupported", context=ctx["context"])
                 return route.EXIT_UNSUPPORTED
 
@@ -1424,7 +1445,7 @@ def main():
                     for r in passed_over:
                         print(route.dim(f"[passed over: {r}]", err_color), file=sys.stderr)
                     print(route.red(wres.get("reason", "GPU busy"), err_color), file=sys.stderr)
-                    route.journal("ask.py", a.role, decision.get("model"), decision.get("provider") or "ollama",
+                    route_journal("ask.py", a.role, decision.get("model"), decision.get("provider") or "ollama",
                                   decision.get("model"), seconds=waited_s, status="busy")
                     return 3
                 decision = wres
@@ -1459,7 +1480,7 @@ def main():
                     route.release_local_lock()
                 dt = time.time() - t0
                 st = f"waited {waited_s} s" if (code == 0 and waited_s > 0) else ("ok" if code == 0 else "error")
-                route.journal("ask.py", a.role, model, where, model, tokens=tokens_used, seconds=dt, status=st, log=log_path, pool=pool_desc, **pol_kw)
+                route_journal("ask.py", a.role, model, where, model, tokens=tokens_used, seconds=dt, status=st, log=log_path, pool=pool_desc, **pol_kw)
                 _print_header(model, pool_desc, passed_over, warning=warning)
                 print(out or "(%s gave no text)" % label)
                 return code
@@ -1497,7 +1518,7 @@ def main():
                 cs_after = route.cloud_state(agy_path=agy, force_refresh=(tot_tok > 50_000), rules=rules, account=pol_kw.get("account")) if os.environ.get("ASK_ROUTE_FAKE") is None else cs_before
                 after_fracs = route.pool_fractions_for_model(where, model, cs_after)
                 if st == "quota":
-                    route.journal("ask.py", a.role, model, where, model, tokens=tokens_used, seconds=dt, status="quota",
+                    route_journal("ask.py", a.role, model, where, model, tokens=tokens_used, seconds=dt, status="quota",
                                   log=log_path, pool=pool_desc, before=before_fracs, after=after_fracs,
                                   conversation=conv_id, conversation_tokens=conv_tok, **pol_kw)
                     carried_reasons.append(f"{label}: quota/limit error from {where}")
@@ -1505,13 +1526,13 @@ def main():
                     excluded.append(f"{decision['account']}/{model}" if decision.get("account") else model)
                     continue
                 if st == "no_text":
-                    route.journal("ask.py", a.role, model, where, model, tokens=tokens_used, seconds=dt, status="no_text",
+                    route_journal("ask.py", a.role, model, where, model, tokens=tokens_used, seconds=dt, status="no_text",
                                   log=log_path, pool=pool_desc, before=before_fracs, after=after_fracs,
                                   conversation=conv_id, conversation_tokens=conv_tok, **pol_kw)
                     carried_reasons.append(f"{label}: empty answer from {where}")
                     excluded.append(model)
                     continue
-                route.journal("ask.py", a.role, model, where, model, tokens=tokens_used, seconds=dt, status=st,
+                route_journal("ask.py", a.role, model, where, model, tokens=tokens_used, seconds=dt, status=st,
                               log=log_path, pool=pool_desc, before=before_fracs, after=after_fracs,
                               conversation=conv_id, conversation_tokens=conv_tok, **pol_kw)
                 _print_header(model, pool_desc, passed_over, warning=warning)
@@ -1529,7 +1550,7 @@ def main():
             waited_s = wres.get("waited_s", 0)
             if not wres.get("ok"):
                 print(route.red(wres.get("reason", chk["reason"]), err_color), file=sys.stderr)
-                route.journal("ask.py", None, chk.get("model"), chk["provider"], chk["model"],
+                route_journal("ask.py", None, chk.get("model"), chk["provider"], chk["model"],
                               seconds=waited_s, status="busy")
                 return 3
             chk = wres
@@ -1538,7 +1559,7 @@ def main():
             if chk["status"] == "policy":
                 return _refused("ask.py", None, chk, ctx)
             if chk["status"] in ("quota", "busy"):
-                route.journal("ask.py", None, chk.get("model"), chk["provider"], chk["model"],
+                route_journal("ask.py", None, chk.get("model"), chk["provider"], chk["model"],
                               seconds=0.0, status=chk["status"], pool=chk.get("pool"))
             return chk.get("exit_code", 2)
 
@@ -1564,7 +1585,7 @@ def main():
                                                                     effort=a.effort)
         if session:
             print(f"[conversation {session}: carry on with --thread {session}]", file=sys.stderr, flush=True)
-        route.journal("ask.py", None, model, where, model, tokens=tokens_used, seconds=time.time() - t0, status=st,
+        route_journal("ask.py", None, model, where, model, tokens=tokens_used, seconds=time.time() - t0, status=st,
                       log=log_path, pool=pool_desc, conversation=session, **pol_kw)
         if code != 0:
             print(route.red(f"{label}: {out[:300]}", err_color), file=sys.stderr)
@@ -1576,7 +1597,7 @@ def main():
     if where == "claude-subscription":
         msg = f"use a Claude subagent ({model})"
         print(route.yellow(msg, err_color), file=sys.stderr)
-        route.journal("ask.py", None, model, where, model, seconds=0.0, status="fallback", pool=pool_desc)
+        route_journal("ask.py", None, model, where, model, seconds=0.0, status="fallback", pool=pool_desc)
         return 6
 
     _say_account(chk, err_color)
@@ -1586,7 +1607,7 @@ def main():
         if not ok_lock:
             msg = f"{label}: GPU busy ({why})"
             print(route.red(msg, err_color), file=sys.stderr)
-            route.journal("ask.py", None, model, where, model, seconds=0.0, status="busy")
+            route_journal("ask.py", None, model, where, model, seconds=0.0, status="busy")
             return 3
         try:
             code, out, tokens_used, log_path = _run_local(where, ollama, model, text, a)
@@ -1594,14 +1615,14 @@ def main():
             route.release_local_lock()
         dt = time.time() - t0
         st = f"waited {waited_s} s" if (code == 0 and waited_s > 0) else ("ok" if code == 0 else "error")
-        route.journal("ask.py", None, model, where, model, tokens=tokens_used, seconds=dt, status=st, log=log_path, pool=pool_desc, **pol_kw)
+        route_journal("ask.py", None, model, where, model, tokens=tokens_used, seconds=dt, status=st, log=log_path, pool=pool_desc, **pol_kw)
     else:
         cs_before = route.cloud_state(agy_path=agy, rules=rules, account=chk.get("account"))
         before_fracs = route.pool_fractions_for_model(where, model, cs_before)
         res_entry = route.reserve_quota("ask.py", None, where, model, tokens=a.tokens, rules=rules, cs=cs_before, force=a.force)
         if res_entry and res_entry.get("refused"):
             print(route.red(res_entry["refused"] + " (--force runs anyway)", err_color), file=sys.stderr)
-            route.journal("ask.py", None, model, where, model, seconds=0.0, status="quota", pool=pool_desc)
+            route_journal("ask.py", None, model, where, model, seconds=0.0, status="quota", pool=pool_desc)
             return 2
         try:
             code, out, tokens_used, log_path, raw_all, st, conv_id, conv_tok = _run_cloud(
@@ -1617,12 +1638,12 @@ def main():
         cs_after = route.cloud_state(agy_path=agy, force_refresh=(tot_tok > 50_000), rules=rules, account=pol_kw.get("account")) if os.environ.get("ASK_ROUTE_FAKE") is None else cs_before
         after_fracs = route.pool_fractions_for_model(where, model, cs_after)
         if st == "quota":
-            route.journal("ask.py", None, model, where, model, tokens=tokens_used, seconds=dt, status="quota",
+            route_journal("ask.py", None, model, where, model, tokens=tokens_used, seconds=dt, status="quota",
                           log=log_path, pool=pool_desc, before=before_fracs, after=after_fracs,
                           conversation=conv_id, conversation_tokens=conv_tok, **pol_kw)
             print(route.red(f"{label}: quota exhausted ({out[:240]})", err_color), file=sys.stderr)
             return 2
-        route.journal("ask.py", None, model, where, model, tokens=tokens_used, seconds=dt, status=st,
+        route_journal("ask.py", None, model, where, model, tokens=tokens_used, seconds=dt, status=st,
                       log=log_path, pool=pool_desc, before=before_fracs, after=after_fracs,
                       conversation=conv_id, conversation_tokens=conv_tok, **pol_kw)
 

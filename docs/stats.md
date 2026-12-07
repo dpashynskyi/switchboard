@@ -14,6 +14,7 @@ and live quota reads; `python3 skills/ask/stats_push.py` also flushes the backlo
 network errors, `--snapshots-only` leaves journal offsets alone, and `--dry-run` prints counts and snapshot names
 without sending or advancing state. Changed snapshots are throttled to once a minute unless rows are sent.
 Explicit `ASK_CACHE_DIR` overrides disable automatic spawning; run the client manually for such installations.
+Rows go without `log` and `cwd` (the raw log's path and the work's folder stay local); the `project` tag goes.
 
 Journal byte offsets and snapshot hashes live in `stats_push.json` beside the local journal. Incomplete trailing
 lines wait until the next push. Rotation replays the file and the server deduplicates rows. A failed batch stays

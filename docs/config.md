@@ -10,8 +10,8 @@ does not name.
 
 ## `~/.config/ask/machine.json`: this machine
 
-`ask.py --init` writes the first one. With `stats` set, journal rows without `log` and the five quota snapshots
-are sent to the configured URL. Other machine settings stay local.
+`ask.py --init` writes the first one. With `stats` set, journal rows without `log` and `cwd` and the five quota
+snapshots are sent to the configured URL. Other machine settings stay local.
 
 | Key | What it does | Default |
 |---|---|---|
@@ -19,6 +19,7 @@ are sent to the configured URL. Other machine settings stay local.
 | `preset` | active preset, below `--preset` and `ASK_PRESET`; blank is unset | `manual` |
 | `paths` | where each tool is: `{"agy": "/path/agy", "codex": "...", "ollama": "http://127.0.0.1:11434"}`. A path (Ollama: its API URL), `"auto"` (look for it), or `null` (not on this machine: its models are never offered) | the old `models.json`'s path if it has one, else `auto` |
 | `context_paths` | a folder's context: `{"~/work": "work", "~": "personal"}`; the deepest folder holding the current one wins | none |
+| `project_paths` | a folder's project tag for token accounting: `{"~/work/districtcyber": "work"}` (any word); the deepest folder holding the work's folder wins | `untagged` |
 | `work_domains` | your employer's email domains: an account whose email ends with one (or a subdomain) is a work account | none |
 | `accounts` | an account's label by its id from `--list`: `{"codex:~/.codex-work": {"label": "work"}, "agy": {"label": "personal", "work_ok": true}}`. `label` is `work`, `personal` or `local`; `email` stands in for an email the tool cannot read; `work_ok: true` lets a personal account take work tasks (a conscious choice) | by email domain, else `personal` |
 | `hardware` | `{"gpu": {"kind": "nvidia", "model_budget_gb": 12}}`: under `gpu`, `kind` and `model_budget_gb`. `kind`: `nvidia` (`nvidia-smi` says the free memory), `amd` (`rocm-smi` says it), `apple` or `unified` (local models get `model_budget_gb` of the memory less what Ollama holds: a Mac, an integrated GPU, a GPU no tool reads, or the CPU; unset: half the RAM, `0`: none), `none` (no local models). `device`: which card a model goes to (its index in `nvidia-smi` or `rocm-smi`; default: the one with the most free memory). On shared memory the budget is never more than the system has available now. A memory that cannot be read blocks local models; a kind guessed from a tool on PATH whose tool reads nothing tries the other tool, then the budget | `apple` on macOS, else `nvidia` or `amd` when its tool is on PATH, else `unified` |
@@ -29,6 +30,10 @@ are sent to the configured URL. Other machine settings stay local.
 The context of a call, the first that is found: `--context`; `ASK_CONTEXT`; the nearest `.switchboard-context` file up
 from the folder (one word, `work` or `personal`; `ask.py --context-here work` writes it); `context_paths`; else `work`,
 the safe side. A work task never goes to a personal account (unless `work_ok`), a personal task never to a work account.
+
+The project tag of a journal row (`project`, beside `cwd`, the folder the work is for: `writer.py --cwd`, a cloud
+session's folder, else the current one), the first that is found: `--tag` (`ask.py`, `ask.py draw`, `writer.py`);
+`ASK_TAG`; `project_paths` by that folder; else `untagged`. `limits.py --tokens` counts tokens per tag and provider.
 
 ## `skills/ask/roles.json` and `~/.config/ask/roles.json`: roles and quotas
 
@@ -83,6 +88,8 @@ It shows each role before and after and writes on a yes. `ASK_ROLES` names one w
 |---|---|
 | `ASK_PRESET` | active preset, below `--preset`, above machine.json `preset`; blank is unset; default `manual` |
 | `ASK_CONTEXT` | `work` or `personal`, over the folder (e.g. from direnv) |
+| `ASK_TAG` | the project tag of journal rows, below `--tag`, over `project_paths` (e.g. from direnv) |
+| `ASK_CLAUDE_PROJECTS` | the folder of Claude Code's transcripts that `limits.py --tokens` reads (default `$CLAUDE_CONFIG_DIR/projects`, else `~/.claude/projects`; the tests set their own) |
 | `ASK_LANG` | `en` or `uk`: the words of `/limits` and the band (default `en`) |
 | `ASK_ROLES` | another `roles.json` |
 | `ASK_CLAUDE_USAGE_PATH` | another file for the Claude subscription's limits, which `/limits` and the status line write and the router reads (default `~/.cache/ask/claude_usage.json`) |
@@ -99,7 +106,7 @@ It shows each role before and after and writes on a yes. `ASK_ROLES` names one w
 | `SWITCHBOARD_AUTOUPDATE` | `0` turns auto-update off (`/switchboard-update` still checks when asked) |
 | `CLAUDE_CODE_PLUGIN_DIR_WATCH` | Claude Code's own: `1` in the `env` of `~/.claude/settings.json` makes the desktop app reload the mod when its files change, so an update to the band itself needs no new session |
 | `CODEX_HOME` | Codex's active account folder; another account the policy picks runs with its own |
-| `CLAUDE_CONFIG_DIR` | the Claude Code profile, shown by `--list` |
+| `CLAUDE_CONFIG_DIR` | the Claude Code profile, shown by `--list`; its `projects` folder holds the transcripts `limits.py --tokens` reads |
 | `ANTHROPIC_API_KEY` | when set, the model catalog also reads Anthropic's model list (`GET /v1/models`, cached a day) to check `subscription_models` and say new Claude models; unset, nothing is asked |
 | `LOCALAPPDATA` | where Windows keeps agy and Codex |
 | `NO_COLOR`, `FORCE_COLOR` | colour off or on |

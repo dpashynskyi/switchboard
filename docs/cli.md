@@ -13,9 +13,9 @@ usage: ask.py [-h] [--role ROLE] [--tokens TOKENS] [--force] [--continue] [--thr
               [--ask {never,human}] [--ask-timeout ASK_TIMEOUT] [--max-tokens MAX_TOKENS]
               [--answer VALUE [VALUE ...]] [--wait] [--max-wait MAX_WAIT] [--keep KEEP] [--unload]
               [--preset [PRESET]] [--status] [--scorecard [{judged,all}]] [--verbose] [--allow-never]
-              [--list] [--models] [--refresh] [--context CONTEXT] [--notes] [--context-here WORK|PERSONAL]
-              [--init] [--machine {personal,work,both}] [--work-domain WORK_DOMAIN] [--roles] [--yes]
-              [--needs NEEDS]
+              [--list] [--models] [--refresh] [--context CONTEXT] [--tag TAG] [--notes]
+              [--context-here WORK|PERSONAL] [--init] [--machine {personal,work,both}]
+              [--work-domain WORK_DOMAIN] [--roles] [--yes] [--needs NEEDS]
               [name] [text ...]
 
 positional arguments:
@@ -69,6 +69,8 @@ options:
                         if a row is missing)
   --refresh             with --list or --models: read the providers' live lists again, past their caches
   --context CONTEXT     work or personal; over ASK_CONTEXT; anything else is work (the strict side)
+  --tag TAG             project tag for the journal's token accounting (default: ASK_TAG, else project_paths
+                        by folder)
   --notes               include model capabilities and recent writer verdicts in --list
   --context-here WORK|PERSONAL
                         write .switchboard-context in this folder: it and every folder under it are that
@@ -89,7 +91,7 @@ options:
 ```text
 usage: writer.py [-h] [--preset PRESET] [--cwd CWD] [--brief BRIEF] [--model MODEL] [--tokens TOKENS]
                  [--needs NEEDS] [--force] [--python PYTHON] [--add-dir ADD_DIR] [--continue CONVERSATION]
-                 [--log LOG] [--engine] [--allow-never] [--role ROLE] [--max-tokens MAX_TOKENS]
+                 [--log LOG] [--engine] [--allow-never] [--role ROLE] [--tag TAG] [--max-tokens MAX_TOKENS]
                  [--deadline DEADLINE] [--ask {human,never}] [--ask-timeout ASK_TIMEOUT] [--keep-thread]
                  [--todo-turns TODO_TURNS] [--answer VALUE [VALUE ...]] [--agy | --codex]
                  [--verdict ID VERDICT NOTE]
@@ -117,6 +119,8 @@ options:
   --engine              the writer may build and run the engine, through the brief's scripts only
   --allow-never         allow a model in roles.json's never list
   --role ROLE           the workload's role in roles.json (default: writer; analysis, engine-writer, ...)
+  --tag TAG             project tag for the journal's token accounting (default: ASK_TAG, else project_paths
+                        by --cwd)
   --max-tokens MAX_TOKENS
                         hard stop: the writer is stopped once this run's billed tokens (fresh + cached x w)
                         pass N; carry on with --continue
@@ -143,7 +147,7 @@ Broker: agy's usage is read from its transcript after each model step, so --max-
 ## limits
 
 ```text
-usage: limits.py [-h] [--claude-json CLAUDE_JSON]
+usage: limits.py [-h] [--claude-json CLAUDE_JSON] [--tokens] [--tag TAG] [--since SINCE]
 
 The week's limits of every pool as one small table.
 
@@ -151,6 +155,10 @@ options:
   -h, --help            show this help message and exit
   --claude-json CLAUDE_JSON
                         get_usage's reply to store first: a file, or - for stdin
+  --tokens              tokens per provider and project tag since tagging began (Claude Code's from its
+                        transcripts)
+  --tag TAG             with --tokens: only this project tag
+  --since SINCE         with --tokens: from this day (YYYY-MM-DD) instead
 ```
 
 ## preset_edit

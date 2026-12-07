@@ -3,6 +3,7 @@
     python ~/switchboard/skills/ask/limits.py # the table (markdown: it reads in a terminal too)
     python ~/switchboard/skills/ask/limits.py --claude-json FILE # first write the session's get_usage reply (a file, or - for
                                                                    # stdin) to ~/.cache/ask/claude_usage.json
+    python ~/switchboard/skills/ask/limits.py --tokens [--tag work] [--since 2026-12-01] # tokens per provider and tag
 
 The Claude subscription's limits only the session can read (its get_usage tool); the rest comes from the router's
 cloud_state, the same numbers as --status and the dashboard.
@@ -37,7 +38,12 @@ WORDS = {
            "sessions_idle": ("вільна", "вільні", "вільних"),
            "claude_missing": "⚠️ Claude: цифр немає", "claude_old": "⚠️ Claude: цифри {span} тому", "decimal": ",",
            "models_missing": "немає в живому списку: {what} (ask.py --models)",
-           "models_new": "нові моделі: {what} (ask.py --models)"},
+           "models_new": "нові моделі: {what} (ask.py --models)",
+           "tokens_none": "Жоден рядок журналу ще не має тегу проєкту: облік токенів почнеться з першого виклику з тегом.",
+           "tokens_title": "Токени, тег {tag}: з {start} до {end}. Рядки: виклики з журналу з кількістю токенів і відповіді "
+                            "Claude Code (без повторів); токени Claude Code взято з його транскриптів.",
+           "tokens_head": "| Провайдер | Рядки | Нові на вході | Кеш на вході | Запис у кеш | На виході | Разом |",
+           "tokens_total": "Разом", "tokens_empty": "Токени, тег {tag}: рядків з {start} немає."},
     "en": {"preset_manual": "manual", "preset_thrifty": "thrifty", "preset_strong": "strong", "preset_fast": "fast", "all_models": "all models", "and": " and ", "d": "d", "h": "h", "min": "min", "spent": "spent",
            "skipped": "skipped", "fast": "fast", "calm": "calm", "resets_in": "resets in {span}",
            "nested": "{name} sits inside \"all models\": its own {own}% left, {avail}% available (the smaller of the two).",
@@ -50,7 +56,12 @@ WORDS = {
            "sessions_idle": ("idle", "idle", "idle"),
            "claude_missing": "⚠️ Claude: no numbers", "claude_old": "⚠️ Claude: numbers {span} old", "decimal": ".",
            "models_missing": "not in the live list: {what} (ask.py --models)",
-           "models_new": "new models: {what} (ask.py --models)"},
+           "models_new": "new models: {what} (ask.py --models)",
+           "tokens_none": "No journal row has a project tag yet: token accounting starts with the first tagged call.",
+           "tokens_title": "Tokens, tag {tag}: {start} to {end}. Rows: journal calls with token counts and Claude Code "
+                            "responses (each once); Claude Code tokens come from its transcripts.",
+           "tokens_head": "| Provider | Rows | Fresh in | Cached in | Cache write | Out | Total |",
+           "tokens_total": "Total", "tokens_empty": "Tokens, tag {tag}: no rows since {start}."},
 }
 
 
@@ -170,6 +181,111 @@ def table(cs=None, rules=None, now=None):
     return "\n".join(out)
 
 
+def _row_ts(row):
+    ts = row.get("ts")
+    if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+        return float(ts)
+    stamp = route._parse_iso_utc(row.get("time") or "")
+    return stamp.timestamp() if stamp else None
+
+
+def journal_rows(path=None):
+    """The journal's call rows (no "type"), streamed; lines that do not parse are skipped."""
+    try:
+        handle = open(path or route.JOURNAL_PATH, encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    with handle:
+        for line in handle:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and "type" not in row:
+                yield row
+
+
+def _int(value):
+    return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def token_parts(row):
+    """(fresh in, cached in, cache write, out, total, counts) of one row, no part counted twice: Codex's in holds its
+    cached part, so fresh is in - cached_in there; others' in is fresh. total is the sum of the parts; a row with only
+    a total adds to total alone. counts: some token count is there (a row of the rows column)."""
+    tok = row.get("tokens") if isinstance(row.get("tokens"), dict) else {}
+    t_in, cached, write, out = (_int(tok.get(k)) for k in ("in", "cached_in", "cache_write", "out"))
+    fresh = t_in
+    if t_in is not None and row.get("provider") == "codex":
+        fresh = max(0, t_in - (cached or 0))
+    parts = [p for p in (fresh, cached, write, out) if p is not None]
+    total = sum(parts) if parts else _int(tok.get("total"))
+    return fresh or 0, cached or 0, write or 0, out or 0, total or 0, bool(parts) or total is not None
+
+
+def _num(n):
+    return f"{n:,}".replace(",", "\u202f")  # thin grouping: 1 234 567
+
+
+def token_tables(tag=None, since=None, now=None, journal_path=None, claude_root=None, machine=None):
+    """limits.py --tokens: per project tag, per provider, tokens since tagging began (the first journal row with a
+    project) or since `since` (a timestamp)."""
+    import claude_tokens
+    now = float(now if now is not None else time.time())
+    every = list(journal_rows(journal_path))
+    tagged = [r for r in every if "project" in r]
+    if since is None:
+        stamps = [s for s in (_row_ts(r) for r in tagged) if s is not None]
+        if not stamps:
+            return text("tokens_none")
+        since = min(stamps)
+    else:
+        tagged = every  # a given --since may reach before tagging: those rows count as untagged, like the transcripts
+    rows = [r for r in tagged if (_row_ts(r) or 0) >= since and (_row_ts(r) or 0) <= now]
+    rows += claude_tokens.rows(since=since, until=now, root=claude_root, machine=machine)
+    want = route._tag_word(tag)
+    sums = {}
+    for r in rows:
+        project = route._tag_word(r.get("project")) or route.UNTAGGED
+        if want and project != want:
+            continue
+        fresh, cached, write, out, total, counts = token_parts(r)
+        if not counts:
+            continue
+        slot = sums.setdefault(project, {}).setdefault(str(r.get("provider") or "?"), [0, 0, 0, 0, 0, 0])
+        for i, v in enumerate((1, fresh, cached, write, out, total)):
+            slot[i] += v
+    start = time.strftime("%Y-%m-%d", time.localtime(since))
+    end = time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
+    if not sums:
+        return text("tokens_empty", tag=want or "*", start=start)
+    out = []
+    for project in sorted(sums, key=lambda p: (p == route.UNTAGGED, p)):
+        by_provider = sums[project]
+        if out:
+            out.append("")
+        out += [text("tokens_title", tag=project, start=start, end=end), "",
+                text("tokens_head"), "|---|---:|---:|---:|---:|---:|---:|"]
+        totals = [0] * 6
+        for provider in sorted(by_provider):
+            s = by_provider[provider]
+            totals = [a + b for a, b in zip(totals, s)]
+            write = _num(s[3]) if s[3] or provider == claude_tokens.PROVIDER else ""
+            out.append(f"| {provider} | {_num(s[0])} | {_num(s[1])} | {_num(s[2])} | {write} | {_num(s[4])} | {_num(s[5])} |")
+        write = _num(totals[3]) if totals[3] or claude_tokens.PROVIDER in by_provider else ""
+        out.append(f"| **{text('tokens_total')}** | {_num(totals[0])} | {_num(totals[1])} | {_num(totals[2])} | {write} "
+                   f"| {_num(totals[4])} | {_num(totals[5])} |")
+    return "\n".join(out)
+
+
+def _since(value):
+    """--since YYYY-MM-DD: local midnight of that day."""
+    try:
+        return time.mktime(time.strptime(value, "%Y-%m-%d"))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not YYYY-MM-DD")
+
+
 def main(argv=None):
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -177,14 +293,20 @@ def main(argv=None):
         pass
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--claude-json", help="get_usage's reply to store first: a file, or - for stdin")
+    ap.add_argument("--tokens", action="store_true",
+                    help="tokens per provider and project tag since tagging began (Claude Code's from its transcripts)")
+    ap.add_argument("--tag", help="with --tokens: only this project tag")
+    ap.add_argument("--since", type=_since, help="with --tokens: from this day (YYYY-MM-DD) instead")
     a = ap.parse_args(argv)
+    if not a.tokens and (a.tag or a.since is not None):
+        ap.error("--tag and --since go with --tokens")
     if a.claude_json:
         # The reply is UTF-8 whatever the console's code page: read as cp1251, "Weekly · all models" was stored
         # as "Weekly В· all models".
         raw = (sys.stdin.buffer.read().decode("utf-8-sig", errors="replace") if a.claude_json == "-"
                else open(a.claude_json, encoding="utf-8-sig").read())
         write_claude_usage(raw)
-    print(table())
+    print(token_tables(tag=a.tag, since=a.since) if a.tokens else table())
     return 0
 
 
