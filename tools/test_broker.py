@@ -978,6 +978,66 @@ class BrokerTests(unittest.TestCase):
             writer.main(base[:4] + ["--log", self.base + ".json"])
         self.assertIsNone(pick.call_args.kwargs["exclude"])
 
+    def test_policy_read_dirs_read_but_never_write(self):
+        outside = tempfile.mkdtemp()  # outside ROOT, the home of these tests
+        self.addCleanup(lambda: __import__("shutil").rmtree(outside, ignore_errors=True))
+        nested = os.path.join(outside, "run")
+        os.mkdir(nested)
+        brief = os.path.join(outside, "brief.md")
+        plain = broker.Policy(self.cwd, home=str(ROOT), engine_markers=())
+        policy = broker.Policy(self.cwd, home=str(ROOT), engine_markers=(), read_dirs=[outside])
+        self.assertEqual(plain.decide("agy", "file", "read", [brief], write=False)[0], "deny")
+        for provider in ("agy", "codex"):
+            self.assertEqual(policy.decide(provider, "file", "read", [brief], write=False)[0], "allow")
+            for write in (True, "destructive"):
+                self.assertEqual(policy.decide(provider, "file", "write", [brief], write=write),
+                                 ("deny", "the folder is read-only for this run (--read-dir)"))
+        # A run folder inside a read-only one stays writable; a protected folder stays out.
+        inner = broker.Policy(nested, home=str(ROOT), engine_markers=(), read_dirs=[outside])
+        self.assertEqual(inner.decide("agy", "file", "write", ["one.py"], write=True)[0], "allow")
+        self.assertEqual(inner.decide("agy", "file", "write", [brief], write=True)[0], "deny")
+        ssh = os.path.join(outside, ".ssh", "key")
+        self.assertEqual(policy.decide("agy", "file", "read", [ssh], write=False)[0], "deny")
+        # Under home, outside the run folders: the read-only folder needs no human either.
+        home_dir = tempfile.mkdtemp(dir=str(ROOT))
+        self.addCleanup(lambda: __import__("shutil").rmtree(home_dir, ignore_errors=True))
+        target = os.path.join(home_dir, "notes.md")
+        self.assertEqual(plain.decide("agy", "file", "read", [target], write=False)[0], "human")
+        ro = broker.Policy(self.cwd, home=str(ROOT), engine_markers=(), read_dirs=[home_dir])
+        self.assertEqual(ro.decide("agy", "file", "read", [target], write=False)[0], "allow")
+        self.assertIsNone(writer.agy_brief_refusal(brief, self.cwd, ask="never", home=str(ROOT), read_dirs=[outside]))
+
+    def test_codex_read_permission_in_read_dir_is_a_file_read(self):
+        outside = tempfile.mkdtemp()
+        self.addCleanup(lambda: os.rmdir(outside))
+        step = {"method": "item/permissions/requestApproval", "params": {"permissions": {"fileSystem": {"read": [outside]}}}}
+        driver, result = self.run_driver("codex", {"turns": [{"steps": [step]}]}, ask="never", read_dirs=[outside])
+        self.assertEqual(result["denied_actions"], [])
+        driver, result = self.run_driver("codex", {"turns": [{"steps": [step]}]}, ask="never")
+        self.assertEqual(len(result["denied_actions"]), 1)
+
+    def test_writer_read_dir_flag(self):
+        import route
+        for bad in (str(Path.home()), os.path.join(self.cwd, "missing")):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit) as raised:
+                writer.main(["--cwd", self.cwd, "--read-dir", bad, "--brief", "b.md"])
+            self.assertEqual(raised.exception.code, 2)
+        outside = tempfile.mkdtemp()
+        self.addCleanup(lambda: os.rmdir(outside))
+        with self.writer_patches():
+            def fake_start(driver):
+                self.assertEqual(driver.policy.read_dirs, [os.path.realpath(outside)])
+                driver.command = [sys.executable, "-B", str(HERE / "fake_agents.py"), "acp"]
+                broker.Driver.start(driver)
+            with mock.patch.object(broker.AcpDriver, "start", fake_start):
+                code = writer.main(["--cwd", self.cwd, "--model", "model", "--agy", "--continue", "old-session",
+                                    "--read-dir", outside, "--log", self.base + ".json", "--ask", "never", "Carry on"])
+        self.assertEqual(code, 0)
+        with open(self.base + ".events.jsonl") as handle:
+            events = [json.loads(line) for line in handle]
+        prompt = next(e["msg"]["params"]["prompt"][0]["text"] for e in events if e["msg"].get("method") == "session/prompt")
+        self.assertIn("Read-only folders (read them, never write there): " + os.path.abspath(outside), prompt)
+
     def test_writer_provider_without_model_takes_the_roles_pick_there(self):
         import route
         fallback = dict(route._no_pick("writer"), exit_code=6, message="use a Claude subagent")

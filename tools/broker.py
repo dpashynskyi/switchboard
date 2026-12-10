@@ -472,9 +472,13 @@ def project_roots(folder):
 
 
 class Policy:
-    def __init__(self, cwd, add_dirs=(), python="python", engine=False, home=None, read_only=False, engine_markers=()):
+    def __init__(self, cwd, add_dirs=(), python="python", engine=False, home=None, read_only=False, engine_markers=(),
+                 read_dirs=()):
         self.cwd = os.path.realpath(cwd)
         self.folders = [self.cwd] + [os.path.realpath(d) for d in add_dirs]
+        # Folders the run may read but never write (--read-dir), wherever they lie: a brief in a scratchpad, a library's
+        # sources. A run folder inside one stays writable.
+        self.read_dirs = [os.path.realpath(d) for d in read_dirs]
         self.home = os.path.realpath(home or os.path.expanduser("~"))
         self.worktree_folders = []
         home_claude = self.home.lower().replace("\\", "/").rstrip("/") + "/.claude"
@@ -507,6 +511,7 @@ class Policy:
                     continue
                 if venv not in self.read_folders:
                     self.read_folders.append(venv)
+        self.read_folders += [d for d in self.read_dirs if d not in self.read_folders]
 
     def path(self, value, cwd=None):
         if value.startswith("file://"):
@@ -543,9 +548,19 @@ class Policy:
             text = re.sub(pattern, mask, text)
         return text
 
+    def read_only_hit(self, paths, cwd=None):
+        """A path under a --read-dir and under no run folder: writing it is refused outright."""
+        for p in paths:
+            p = self.path(p, cwd)
+            if any(within(p, d) for d in self.read_dirs) and not any(within(p, f) for f in self.folders):
+                return True
+        return False
+
     def decide(self, provider, kind, summary, paths=(), command=None, cwd=None, write=None):
         if kind == "question":
             return "human", "questions belong to a human"
+        if write and paths and self.read_only_hit(paths, cwd):
+            return "deny", "the folder is read-only for this run (--read-dir)"
         if kind == "file" and write == "destructive":
             return "human", "deleting or moving files needs a human decision"
         text = " ".join(([summary] if kind == "permission" else []) + [command or ""] + list(paths)).lower().replace("\\", "/")
@@ -583,7 +598,7 @@ class Policy:
         if any(re.search(r"/" + re.escape(f) + r"(?:/|$|\s)", protected_canonical) for f in PROTECTED_FOLDERS) or "/.codex" in canonical:
             return "deny", "resolved path names a protected configuration folder"
         # The run's own folders may lie outside home (a scratch folder under /private/tmp).
-        if any(not within(p, self.home) and not any(within(p, d) for d in self.folders) for p in resolved):
+        if any(not within(p, self.home) and not any(within(p, d) for d in self.folders + self.read_dirs) for p in resolved):
             return "deny", "path is outside the home folder"
         if self.read_only and (kind == "command" or write):
             return "human", "read-only run: writes and commands need a human"
@@ -751,7 +766,7 @@ class Driver:
     def __init__(self, cwd, model, base, progress, event, stop_tree, add_dirs=(), python="python", engine=False,
                  ask="human", ask_timeout=600, max_tokens=None, billed=None, command=None, home=None,
                  deadline=None, deadline_grace=10, env=None, read_only=False, reasoning_sink=None, engine_markers=(),
-                 todo_turns=3, keep_thread=False):
+                 todo_turns=3, keep_thread=False, read_dirs=()):
         self.reasoning, self.reasoning_kind = [], None
         # keep_thread: leave the Codex thread in the app's list; by default a run archives it when it ends (tidy()).
         self.keep_thread = keep_thread
@@ -759,7 +774,7 @@ class Driver:
         self.reasoning_sink = reasoning_sink
         self.env = env
         self.cwd, self.model, self.progress = cwd, model, progress
-        self.policy = Policy(cwd, add_dirs, python, engine, home, read_only, engine_markers)
+        self.policy = Policy(cwd, add_dirs, python, engine, home, read_only, engine_markers, read_dirs)
         self.human = HumanRequests(base, self.provider, self.policy, progress, ask, ask_timeout)
         self.event, self.stop_tree, self.command = event, stop_tree, command
         self.add_dirs, self.cap, self.billed = add_dirs, max_tokens, billed or (lambda t: t.get("total") or 0)
@@ -1279,7 +1294,9 @@ class CodexAppDriver(Driver):
             write = bool(fs.get("write"))
             paths = list(fs.get("read") or []) + list(fs.get("write") or [])
             # Only a pure read request is a file read; any other capability stays a permission.
-            if self.policy.read_only and paths and not write and set(permissions) <= {"fileSystem"} and set(fs) <= {"read"}:
+            if (paths and not write and set(permissions) <= {"fileSystem"} and set(fs) <= {"read"}
+                    and (self.policy.read_only or all(any(within(self.policy.path(p), d) for d in self.policy.read_dirs)
+                                                      for p in paths))):
                 kind = "file"
         options = [{"id": v, "label": v} for v in (allow, deny) if v is not None]
         chosen, _ = self.human.choose(request_id, kind, summary, options, allow, deny, paths,

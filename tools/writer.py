@@ -22,8 +22,8 @@ What agy may do, found by trying it (agy's permissions are exact strings, not pa
 - its own file tools read and write anywhere under the home folder (the user's agy settings trust the whole of it): as a Claude
   writer's Write tool, nothing narrower can be set;
 - a folder beyond --cwd is outside agy's workspace and a read there is refused (the first real writer stopped so at its
-  40th step, reading the library's sources): add it with --add-dir. A worktree's main checkout's .venv is readable
-  (not writable) without it;
+  40th step, reading the library's sources): add it with --add-dir, or with --read-dir to read it and never write it (the
+  broker refuses a write there outright). A worktree's main checkout's .venv is readable (not writable) without it;
 - one command only: `<python> -I agy_run.py` in `--cwd`, the writer putting what it wants run into agy_run.py; every other
   command (Get-Process, taskkill, git, the engine) is denied in headless mode;
 - agy's `--sandbox` is no use for a writer: its commands may read but not write, so no script could save a table or a picture.
@@ -88,24 +88,25 @@ def machine_engine(engine=False):
     return dict(default, **(got if isinstance(got, dict) else {}))
 
 
-def agy_brief_refusal(brief, cwd, add_dirs=(), ask="human", home=None):
+def agy_brief_refusal(brief, cwd, add_dirs=(), ask="human", home=None, read_dirs=()):
     """Why the broker would refuse agy's read of the brief, or None when the read can go through (a human may still be
     asked under --ask human). The broker's own rule, asked before any token is spent: a brief outside the home folder and
     the run folders is denied, and under --ask never so is one anywhere outside the run folders (10 December 2026: twice a
     brief in a Claude scratchpad ended an agy run at its first read, 16.6k tokens for nothing)."""
     import broker
-    policy = broker.Policy(cwd, add_dirs, home=home, engine_markers=())
+    policy = broker.Policy(cwd, add_dirs, home=home, engine_markers=(), read_dirs=read_dirs)
     decision, reason = policy.decide("agy", "file", "read", [os.path.abspath(brief)], write=False)
     if decision == "deny":
         return reason
     if decision == "human" and ask == "never":
-        return "it is outside the run folders (--cwd, --add-dir) and --ask never leaves no human to allow the read"
+        return ("it is outside the run folders (--cwd, --add-dir, --read-dir) and --ask never leaves no human to allow "
+                "the read")
     return None
 
 
 def agy_refusal_line(brief, why):
-    return (f"agy cannot read the brief {os.path.abspath(brief)}: {why}. Put the brief inside --cwd or an --add-dir, "
-            "or use --codex")
+    return (f"agy cannot read the brief {os.path.abspath(brief)}: {why}. Put the brief inside --cwd, give its folder "
+            "as --read-dir, or use --codex")
 
 
 CODEX_STANDING = """Standing rules for this work (they hold whatever the brief says):
@@ -188,6 +189,9 @@ def parser(legacy_agy=False):
     ap.add_argument("--force", action="store_true", help="run an explicitly named model even if its estimate crosses the floor")
     ap.add_argument("--python", help="the interpreter for agy_run.py (default: <cwd>/.venv's python, else python or python3)")
     ap.add_argument("--add-dir", action="append", default=[], help="another folder the writer may read and write (repeatable)")
+    ap.add_argument("--read-dir", action="append", default=[],
+                    help="a folder the writer may read but never write, even outside home (repeatable): the brief's folder, "
+                         "a library's sources")
     ap.add_argument("--continue", dest="conversation", help=("carry on an agy conversation by its id" if legacy_agy
                                                            else "carry on a conversation or thread by its id"))
     ap.add_argument("--log", help=("where the JSON result goes (default: <cwd>/writer_last.json)" if legacy_agy
@@ -532,10 +536,18 @@ def main(argv=None, legacy_agy=False):
         sys.exit("--brief is needed for a new writer")
     color_out, color_err = route.use_color(sys.stdout), route.use_color(sys.stderr)
     cwd = os.path.abspath(a.cwd)
+    read_dirs = [os.path.abspath(d) for d in a.read_dir]
+    for directory in read_dirs:
+        if not os.path.isdir(directory):
+            ap.error(f"--read-dir {directory}: no such folder")
+        real = os.path.realpath(directory)
+        if real == os.path.dirname(real) or real == os.path.realpath(HOME):
+            ap.error(f"--read-dir {directory}: the root or the home folder is too wide; name the folder the writer needs")
     # The context (work or personal) of the folder the work is for, not of the folder writer.py was started from.
     context = route.resolve_context(cwd=cwd)
     # Pre-flight: a brief agy's broker will not let it read ends the run at its first step, so agy is not offered.
-    agy_refusal = agy_brief_refusal(a.brief, cwd, a.add_dir, a.ask) if broker_mode and a.brief else None
+    agy_refusal = (agy_brief_refusal(a.brief, cwd, a.add_dir, a.ask, read_dirs=read_dirs)
+                   if broker_mode and a.brief else None)
     if provider == "agy" and agy_refusal:
         print(route.red(agy_refusal_line(a.brief, agy_refusal), route.use_color(sys.stderr)), file=sys.stderr)
         sys.exit(2)
@@ -638,18 +650,21 @@ def main(argv=None, legacy_agy=False):
         standing_template = STANDING
     machine = machine_engine(a.engine)
     engine_rules = machine["engine"]
+    read_line = (f"- Read-only folders (read them, never write there): {', '.join(read_dirs)}.\n" if read_dirs else "")
     if a.conversation:
         prompt = (f"Your next brief is the file {os.path.abspath(a.brief)}. Read it first and follow it exactly."
                   if a.brief else a.text)
         if provider == "codex":
-            prompt += "\n\n" + CODEX_STANDING.format(folders=", ".join(dirs), engine=machine["codex"], python=python)
+            prompt += "\n\n" + CODEX_STANDING.format(folders=", ".join(dirs), engine=machine["codex"], python=python) + read_line
         elif broker_mode:
-            prompt += "\n\n" + standing_template.format(python=python, cwd=cwd, engine=engine_rules, protected=machine["protected"])
+            prompt += ("\n\n" + standing_template.format(python=python, cwd=cwd, engine=engine_rules, protected=machine["protected"])
+                       + read_line)
     else:
         if not a.brief:
             sys.exit("--brief is needed for a new writer")
         standing = (standing_template.format(python=python, cwd=cwd, engine=engine_rules, protected=machine["protected"])
-                    if provider == "agy" else CODEX_STANDING.format(folders=", ".join(dirs), engine=machine["codex"], python=python))
+                    if provider == "agy" else CODEX_STANDING.format(folders=", ".join(dirs), engine=machine["codex"], python=python)
+                    ) + read_line
         prompt = (f"Your brief is the file {os.path.abspath(a.brief)}. Read it first and follow it exactly.\n\n"
                   + standing + ("\n" + a.text if a.text else ""))
     if broker_mode:
@@ -663,6 +678,7 @@ def main(argv=None, legacy_agy=False):
         settings = os.path.join(cwd, "writer_agy_settings.json")
         allow = [f"command({python} -I agy_run.py)"]
         allow += [f"{act}({d}\\*)" for d in dirs for act in ("read_file", "write_file")]
+        allow += [f"read_file({d}\\*)" for d in read_dirs]
         with open(settings, "w", encoding="utf-8") as handle:
             json.dump({"permissions": {"allow": allow}}, handle)
         cmd = build_agy_command(model, prompt, settings, a.conversation, a.add_dir)
@@ -742,7 +758,8 @@ def main(argv=None, legacy_agy=False):
                 opts = {"reasoning_summary": "detailed"} if provider == "codex" else {}
                 if provider == "codex" and decision.get("effort"):
                     opts["effort"] = decision["effort"]  # what the role's wish chose (">=high" -> high)
-                driver = cls(cwd, model, base, progress, event, stop_tree, **opts, add_dirs=a.add_dir, python=python,
+                driver = cls(cwd, model, base, progress, event, stop_tree, **opts, add_dirs=a.add_dir, read_dirs=read_dirs,
+                             python=python,
                              engine=a.engine, ask=a.ask, ask_timeout=a.ask_timeout, max_tokens=cap, command=cmd,
                              deadline=a.deadline or None, env=codex_env, todo_turns=a.todo_turns,
                              keep_thread=a.keep_thread,

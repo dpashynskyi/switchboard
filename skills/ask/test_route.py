@@ -1305,7 +1305,7 @@ class WriterTests(unittest.TestCase):
         resumed = writer.build_codex_command("gpt-6.1-sol", "follow-up", HERE, "answer", "thread", executable="codex")
         self.assertEqual(resumed, ["codex", "exec", "resume", "thread", "-m", "gpt-6.1-sol", "-c",
                                   "model_reasoning_effort=high", "--json", "-o", "answer", "--", "follow-up"])
-        expected_flags = {"--help", "--cwd", "--brief", "--model", "--tokens", "--force", "--python", "--add-dir",
+        expected_flags = {"--help", "--cwd", "--brief", "--model", "--tokens", "--force", "--python", "--add-dir", "--read-dir",
                           "--continue", "--log", "--engine", "--allow-never", "--max-tokens", "--role", "--needs",
                           "--deadline", "--preset", "--tag"}
         self.assertEqual({flag for action in writer.parser(True)._actions for flag in action.option_strings

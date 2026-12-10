@@ -90,11 +90,11 @@ options:
 
 ```text
 usage: writer.py [-h] [--preset PRESET] [--cwd CWD] [--brief BRIEF] [--model MODEL] [--tokens TOKENS]
-                 [--needs NEEDS] [--force] [--python PYTHON] [--add-dir ADD_DIR] [--continue CONVERSATION]
-                 [--log LOG] [--engine] [--allow-never] [--role ROLE] [--tag TAG] [--max-tokens MAX_TOKENS]
-                 [--deadline DEADLINE] [--ask {human,never}] [--ask-timeout ASK_TIMEOUT] [--keep-thread]
-                 [--todo-turns TODO_TURNS] [--answer VALUE [VALUE ...]] [--agy | --codex]
-                 [--verdict ID VERDICT NOTE]
+                 [--needs NEEDS] [--force] [--python PYTHON] [--add-dir ADD_DIR] [--read-dir READ_DIR]
+                 [--continue CONVERSATION] [--log LOG] [--engine] [--allow-never] [--role ROLE] [--tag TAG]
+                 [--max-tokens MAX_TOKENS] [--deadline DEADLINE] [--ask {human,never}]
+                 [--ask-timeout ASK_TIMEOUT] [--keep-thread] [--todo-turns TODO_TURNS]
+                 [--answer VALUE [VALUE ...]] [--agy | --codex] [--verdict ID VERDICT NOTE]
                  [text]
 
 positional arguments:
@@ -113,6 +113,8 @@ options:
   --python PYTHON       the interpreter for agy_run.py (default: <cwd>/.venv's python, else python or
                         python3)
   --add-dir ADD_DIR     another folder the writer may read and write (repeatable)
+  --read-dir READ_DIR   a folder the writer may read but never write, even outside home (repeatable): the
+                        brief's folder, a library's sources
   --continue CONVERSATION
                         carry on a conversation or thread by its id
   --log LOG             where the JSON result goes (default: <cwd>/writer_last.json)
