@@ -611,7 +611,7 @@ class Policy:
             return "allow", "every file is under the run folders"
         if (kind == "file" and write is False and paths
                 and all(any(within(p, d) for d in self.folders + self.read_folders) for p in operands)):
-            return "allow", "a read under the run folders or the project's own .venv"
+            return "allow", "a read under the run folders, a --read-dir or the project's own .venv"
         return "human", "permission needs a human decision"
 
 
