@@ -3473,8 +3473,11 @@ def _no_pick(role):
 
 
 def _pick(role, fake=None, rules=None, exclude=None, allow_never=False, tokens=None,
-          journal_path=None, reservations_path=None, context=None, machine=None, needs=None, prompt_tokens=None, effort=None):
+          journal_path=None, reservations_path=None, context=None, machine=None, needs=None, prompt_tokens=None, effort=None,
+          providers=None):
     """Pick the first candidate of the role that fits in its pool (after reservations) and passes GPU and pace_skip.
+    exclude: model ids, "provider:model", "account/model" or "provider:*" (every model of that provider); providers: only
+    these providers' candidates (None: all). Both act after the wishes matched, so a wish with no provider is caught too.
     The policy goes first: it drops the accounts the context may not use and, in work, orders the rest by group
     (work → local → personal with work_ok); the role's order holds within a group."""
     rules = rules or load_roles()
@@ -3542,7 +3545,8 @@ def _pick(role, fake=None, rules=None, exclude=None, allow_never=False, tokens=N
         prov, mid = resolve_model(cand, rules=rules)
         if not mid:
             continue
-        if mid.lower() in excluded or f"{prov}:{mid}".lower() in excluded:
+        if (mid.lower() in excluded or f"{prov}:{mid}".lower() in excluded or f"{prov}:*".lower() in excluded
+                or (providers is not None and prov not in providers)):
             continue
         if prov not in accounts:
             accounts[prov] = account_policies(prov, context=cinfo, machine=machine, fake=fake)
@@ -3826,7 +3830,7 @@ def _pick(role, fake=None, rules=None, exclude=None, allow_never=False, tokens=N
 
 def pick(role, fake=None, rules=None, exclude=None, allow_never=False, tokens=None,
          journal_path=None, reservations_path=None, context=None, machine=None, needs=None,
-         prompt_tokens=None, effort=None, preset=None):
+         prompt_tokens=None, effort=None, preset=None, providers=None):
     rules = rules or load_roles()
     try:
         active = resolve_preset(preset, rules, machine=machine if machine is not None else load_machine(fake=fake))
@@ -3835,7 +3839,7 @@ def pick(role, fake=None, rules=None, exclude=None, allow_never=False, tokens=No
         active = {"preset": "manual", "source": "default"}
     decision = _pick(role, fake=fake, rules=rules, exclude=exclude, allow_never=allow_never, tokens=tokens,
                      journal_path=journal_path, reservations_path=reservations_path, context=context,
-                     machine=machine, needs=needs, prompt_tokens=prompt_tokens, effort=effort)
+                     machine=machine, needs=needs, prompt_tokens=prompt_tokens, effort=effort, providers=providers)
     decision["preset"] = active["preset"]
     decision.setdefault("score_notes", [])
     decision.setdefault("score_pick", None)

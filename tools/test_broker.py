@@ -929,6 +929,67 @@ class BrokerTests(unittest.TestCase):
             self.assertIn("Prefer the exact command", prompt)
             self.assertNotIn("The ONLY command", prompt)
 
+    def test_agy_brief_refusal_follows_the_broker(self):
+        outside = tempfile.mkdtemp()  # the system temp folder, outside ROOT (the home of these tests)
+        self.addCleanup(lambda: os.rmdir(outside))
+        inside = os.path.join(self.cwd, "brief.md")
+        elsewhere = str(ROOT / "brief.md")
+        far = os.path.join(outside, "brief.md")
+        for ask in ("human", "never"):
+            self.assertIsNone(writer.agy_brief_refusal(inside, self.cwd, ask=ask, home=str(ROOT)))
+            self.assertEqual(writer.agy_brief_refusal(far, self.cwd, ask=ask, home=str(ROOT)), "path is outside the home folder")
+        self.assertIsNone(writer.agy_brief_refusal(elsewhere, self.cwd, ask="human", home=str(ROOT)))
+        self.assertIn("--ask never", writer.agy_brief_refusal(elsewhere, self.cwd, ask="never", home=str(ROOT)))
+        # An --add-dir is a run folder: a brief there is read, under home or not.
+        self.assertIsNone(writer.agy_brief_refusal(far, self.cwd, [outside], ask="never", home=str(ROOT)))
+
+    def test_writer_preflight_agy_brief_out_of_reach(self):
+        import route
+        brief = str(ROOT / "brief.md")  # under home, outside --cwd: unreadable for agy only under --ask never
+        base = ["--cwd", self.cwd, "--brief", brief, "--ask", "never", "--log", self.base + ".json"]
+        # Named agy: stops before routing, quota or a process.
+        with self.writer_patches(), mock.patch.object(route, "pick") as pick, \
+             mock.patch.object(route, "reserve_quota") as reserve, self.assertRaises(SystemExit) as raised:
+            writer.main(base + ["--agy", "--model", "model"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("agy cannot read the brief " + brief, sys.stderr.getvalue())
+        self.assertIn("--ask never", sys.stderr.getvalue())
+        pick.assert_not_called()
+        reserve.assert_not_called()
+        # --model without --agy that resolves to agy: the same stop after the name check.
+        with self.writer_patches(), mock.patch.object(route, "reserve_quota") as reserve, \
+             self.assertRaises(SystemExit) as raised:
+            writer.main(base + ["--model", "model"])
+        self.assertEqual(raised.exception.code, 2)
+        reserve.assert_not_called()
+        # The role's pick: agy is not offered, and the output says why.
+        sys.stderr.seek(0)
+        sys.stderr.truncate()
+        fallback = dict(route._no_pick("writer"), fallback=False, exit_code=6, message="use a Claude subagent")
+        with self.writer_patches(), mock.patch.object(route, "pick", return_value=fallback) as pick, \
+             self.assertRaises(SystemExit) as raised:
+            writer.main(base)
+        self.assertEqual(raised.exception.code, 6)
+        self.assertEqual(pick.call_args.kwargs["exclude"], ["agy:*"])
+        self.assertIn("passed over: agy (every model): agy cannot read the brief", sys.stderr.getvalue())
+        # The same brief under --ask human goes to a human, so agy stays a candidate.
+        with self.writer_patches(), mock.patch.object(route, "pick", return_value=fallback) as pick, \
+             self.assertRaises(SystemExit):
+            writer.main(base[:4] + ["--log", self.base + ".json"])
+        self.assertIsNone(pick.call_args.kwargs["exclude"])
+
+    def test_writer_provider_without_model_takes_the_roles_pick_there(self):
+        import route
+        fallback = dict(route._no_pick("writer"), exit_code=6, message="use a Claude subagent")
+        for provider in ("codex", "agy"):
+            with self.subTest(provider=provider), self.writer_patches(), \
+                 mock.patch.object(route, "pick", return_value=fallback) as pick, self.assertRaises(SystemExit) as raised:
+                writer.main(["--cwd", self.cwd, "--brief", os.path.join(self.cwd, "brief.md"), "--" + provider,
+                             "--log", self.base + ".json"])
+            self.assertEqual(raised.exception.code, 6)
+            self.assertEqual(pick.call_args.kwargs["providers"], {provider, "claude-subscription"})
+            self.assertNotIn("needs --model", sys.stderr.getvalue())
+
     def test_codex_sample_total_does_not_double_count_reasoning(self):
         before = {"inputTokens": 13776, "outputTokens": 103, "totalTokens": 13879,
                   "cachedInputTokens": 6784, "reasoningOutputTokens": 28}

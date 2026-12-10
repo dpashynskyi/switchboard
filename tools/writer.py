@@ -88,6 +88,26 @@ def machine_engine(engine=False):
     return dict(default, **(got if isinstance(got, dict) else {}))
 
 
+def agy_brief_refusal(brief, cwd, add_dirs=(), ask="human", home=None):
+    """Why the broker would refuse agy's read of the brief, or None when the read can go through (a human may still be
+    asked under --ask human). The broker's own rule, asked before any token is spent: a brief outside the home folder and
+    the run folders is denied, and under --ask never so is one anywhere outside the run folders (10 December 2026: twice a
+    brief in a Claude scratchpad ended an agy run at its first read, 16.6k tokens for nothing)."""
+    import broker
+    policy = broker.Policy(cwd, add_dirs, home=home, engine_markers=())
+    decision, reason = policy.decide("agy", "file", "read", [os.path.abspath(brief)], write=False)
+    if decision == "deny":
+        return reason
+    if decision == "human" and ask == "never":
+        return "it is outside the run folders (--cwd, --add-dir) and --ask never leaves no human to allow the read"
+    return None
+
+
+def agy_refusal_line(brief, why):
+    return (f"agy cannot read the brief {os.path.abspath(brief)}: {why}. Put the brief inside --cwd or an --add-dir, "
+            "or use --codex")
+
+
 CODEX_STANDING = """Standing rules for this work (they hold whatever the brief says):
 - Never send anyone's personal data anywhere; never sign in or fill in forms.
 - Never commit or push; never speak aloud.
@@ -193,10 +213,12 @@ def parser(legacy_agy=False):
         ap.add_argument("--todo-turns", type=int, default=3,
                         help="turns that send the writer back while its plan has open items (default: 3; 0 disables)")
         ap.add_argument("--answer", nargs="+", metavar="VALUE", help="<base> <option> [text]: answer a pending request")
-        ap.epilog = "Broker: agy's usage is read from its transcript after each model step, so --max-tokens stops it there."
+        ap.epilog = ("Broker: agy's usage is read from its transcript after each model step, so --max-tokens stops it there. "
+                     "Pre-flight: a brief agy's broker would not let it read (outside home and the run folders, or outside "
+                     "the run folders under --ask never) takes agy out of the role's pick, and --agy stops with exit 2.")
         providers = ap.add_mutually_exclusive_group()
-        providers.add_argument("--agy", dest="provider", action="store_const", const="agy", help="use agy for --model")
-        providers.add_argument("--codex", dest="provider", action="store_const", const="codex", help="use Codex for --model")
+        providers.add_argument("--agy", dest="provider", action="store_const", const="agy", help="agy: --model's provider, or the role's pick on agy")
+        providers.add_argument("--codex", dest="provider", action="store_const", const="codex", help="Codex: --model's provider, or the role's pick on Codex")
         ap.add_argument("--verdict", nargs=3, metavar=("ID", "VERDICT", "NOTE"), help="record ok, fixed or rejected for a writer run")
     ap.add_argument("text", nargs="?", default="",
                     help="the message (with --continue: this or --brief <file>, not both), or added after the brief")
@@ -506,12 +528,17 @@ def main(argv=None, legacy_agy=False):
                             route.use_color(sys.stderr)), file=sys.stderr)
     if a.role is None:
         a.role = "writer"
-    if provider and not a.model and not legacy_agy:
-        ap.error(f"--{provider} needs --model")
     if not a.conversation and not a.brief and not legacy_agy:
         sys.exit("--brief is needed for a new writer")
     color_out, color_err = route.use_color(sys.stdout), route.use_color(sys.stderr)
     cwd = os.path.abspath(a.cwd)
+    # The context (work or personal) of the folder the work is for, not of the folder writer.py was started from.
+    context = route.resolve_context(cwd=cwd)
+    # Pre-flight: a brief agy's broker will not let it read ends the run at its first step, so agy is not offered.
+    agy_refusal = agy_brief_refusal(a.brief, cwd, a.add_dir, a.ask) if broker_mode and a.brief else None
+    if provider == "agy" and agy_refusal:
+        print(route.red(agy_refusal_line(a.brief, agy_refusal), route.use_color(sys.stderr)), file=sys.stderr)
+        sys.exit(2)
 
     def route_journal(*args, **kw):
         # Every row of this run carries its --tag and the folder the work is for (the tag resolves from it).
@@ -541,7 +568,7 @@ def main(argv=None, legacy_agy=False):
     if a.model:
         spec = {"provider": provider, "model": a.model} if provider else a.model
         chk = route.check_name(spec, rules=rules, allow_never=a.allow_never, role=role,
-                               tokens=a.tokens, force=a.force, agy_path=AGY, needs=needs)
+                               tokens=a.tokens, force=a.force, agy_path=AGY, needs=needs, context=context)
         if not chk["ok"]:
             if chk["status"] == "policy":
                 print(route.red(chk["reason"], color_err), file=sys.stderr)
@@ -557,7 +584,12 @@ def main(argv=None, legacy_agy=False):
             sys.exit(6)
         decision = dict(chk, preset=active["preset"])
     else:
-        decision = route.pick(role, preset=active["preset"], rules=rules, allow_never=a.allow_never, tokens=a.tokens, needs=needs)
+        # --agy or --codex without --model: the role's pick on that provider (a Claude subagent stays the last resort).
+        only = {provider, "claude-subscription"} if provider and not legacy_agy else None
+        decision = route.pick(role, preset=active["preset"], rules=rules, allow_never=a.allow_never, tokens=a.tokens,
+                              needs=needs, context=context, providers=only, exclude=["agy:*"] if agy_refusal else None)
+        if agy_refusal:
+            decision.setdefault("passed_over", []).insert(0, f"agy (every model): {agy_refusal_line(a.brief, agy_refusal)}")
         _say_score(decision, color_err)
         for note in decision.get("experience", []):
             print(route.dim(f"[experience: {note}]", color_err), file=sys.stderr)
@@ -570,6 +602,9 @@ def main(argv=None, legacy_agy=False):
                               seconds=0.0, status="fallback", pool=decision.get("pool"), **_score_kw(decision))
             sys.exit(decision.get("exit_code", 6))
     model, provider = decision["model"], decision["provider"]
+    if provider == "agy" and agy_refusal:
+        print(route.red(agy_refusal_line(a.brief, agy_refusal), color_err), file=sys.stderr)
+        sys.exit(2)
     if provider == "claude-subscription":
         print(route.yellow(f"use a Claude subagent ({model})", color_err), file=sys.stderr)
         route_journal(script, role, model, provider, model, status="fallback", pool=decision.get("pool"), **_score_kw(decision))

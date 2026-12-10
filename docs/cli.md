@@ -1,6 +1,6 @@
 # Command line
 
-Every script's `--help` under Python 3.14; `python3 tools/cli_docs.py` rewrites this page.
+Every script's `--help` under Python 3.15; `python3 tools/cli_docs.py` rewrites this page.
 
 ## ask
 
@@ -136,12 +136,14 @@ options:
                         disables)
   --answer VALUE [VALUE ...]
                         <base> <option> [text]: answer a pending request
-  --agy                 use agy for --model
-  --codex               use Codex for --model
+  --agy                 agy: --model's provider, or the role's pick on agy
+  --codex               Codex: --model's provider, or the role's pick on Codex
   --verdict ID VERDICT NOTE
                         record ok, fixed or rejected for a writer run
 
-Broker: agy's usage is read from its transcript after each model step, so --max-tokens stops it there.
+Broker: agy's usage is read from its transcript after each model step, so --max-tokens stops it there. Pre-
+flight: a brief agy's broker would not let it read (outside home and the run folders, or outside the run
+folders under --ask never) takes agy out of the role's pick, and --agy stops with exit 2.
 ```
 
 ## limits

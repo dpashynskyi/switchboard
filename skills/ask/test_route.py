@@ -166,6 +166,16 @@ class RouteTests(unittest.TestCase):
             self.assertIsNone(res["warning"], f"role={role}")
             self.assertEqual(res["exit_code"], 0, f"role={role}")
 
+    def test_provider_wildcard_exclude_and_providers_filter(self):
+        # writer.py's pre-flight: "agy:*" takes every agy model out; providers= keeps only the named ones.
+        st = free_state()
+        self.assertEqual(route.pick("writer", fake=st)["provider"], "agy")
+        res = route.pick("writer", fake=st, exclude=["agy:*"])
+        self.assertNotEqual(res["provider"], "agy")
+        self.assertIsNotNone(res["provider"])
+        res = route.pick("writer", fake=st, providers={"codex", "claude-subscription"})
+        self.assertIn(res["provider"], ("codex", "claude-subscription"))
+
     def test_ids_allowed_and_never_mechanism_preserved(self):
         st = free_state()
         for model, info in route.model_table().items():
