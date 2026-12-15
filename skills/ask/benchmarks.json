@@ -3,10 +3,10 @@
   "sources": {
     "benchlm-coding": {
       "url": "https://benchlm.ai/coding",
-      "what": "weighted coding composite (BenchAlign v5.8: SWE-bench Pro 26%, DeepSWE 15%, CursorBench 10%, SciCode 10%, ...), 0-100",
+      "what": "weighted coding composite (BenchAlign v5, the CSV's mode=bench-align-v5), 0-100; 15 December 2026: the first 25 rows read, so a model below them keeps its November score (BenchAlign v5.8), on a lower scale",
       "category": "code",
-      "top": 89.8,
-      "read_at": "2026-11-13"
+      "top": 96.2,
+      "read_at": "2026-12-15"
     },
     "llmstats-coding": {
       "url": "https://llm-stats.com/leaderboards/best-ai-for-coding",
@@ -19,7 +19,7 @@
       "category": "general",
       "top": 65,
       "url": "https://artificialanalysis.ai/leaderboards/models",
-      "read_at": "2026-11-05"
+      "read_at": "2026-12-15"
     },
     "aa-terminal-bench": {
       "category": "agentic",
@@ -59,29 +59,41 @@
     }
   },
   "models": {
+    "gpt-6.3-astra": {
+      "benchlm-coding": 96.2
+    },
+    "gemini-4-neon": {
+      "benchlm-coding": 92.4
+    },
+    "claude-fable-5-2": {
+      "benchlm-coding": 92.4
+    },
+    "gemini-4-carbon": {
+      "benchlm-coding": 91.8
+    },
+    "gpt-6.2-astra": {
+      "benchlm-coding": 90.3
+    },
     "claude-opus-5-5": {
-      "benchlm-coding": 82.7,
+      "benchlm-coding": 87.5,
       "llmstats-coding": 51.0
     },
     "claude-sonnet-5-5": {
-      "benchlm-coding": 81.0,
+      "benchlm-coding": 86.0,
       "llmstats-coding": 48.7
     },
-    "claude-fable-5-2": {
-      "benchlm-coding": 89.8
+    "gpt-6.2-sol": {
+      "benchlm-coding": 82.5
     },
     "claude-fable-5-1": {
       "benchlm-coding": 74.0
     },
     "gpt-6-astra": {
-      "benchlm-coding": 78.7,
+      "benchlm-coding": 82.5,
       "llmstats-coding": 46.7
     },
-    "gemini-4-carbon": {
-      "benchlm-coding": 84.0
-    },
     "gemini-4-hydrogen": {
-      "benchlm-coding": 75.9
+      "benchlm-coding": 77.8
     },
     "gemini-4-argon": {
       "benchlm-coding": 71.9,
@@ -535,7 +547,7 @@
       "aa-intelligence": 27
     },
     "gemini-4-neon-xhigh": {
-      "aa-intelligence": 61
+      "aa-intelligence": 62
     },
     "gemini-4-carbon-high": {
       "aa-intelligence": 60,
@@ -643,6 +655,15 @@
       "aa-mrcr": 19.4,
       "minutes_per_task": 5.6,
       "output_tokens_per_task": 32839.0
+    },
+    "gpt-6.3-astra-max": {
+      "aa-intelligence": 64
+    },
+    "gpt-6.3-astra-xhigh": {
+      "aa-intelligence": 62
+    },
+    "gpt-6.2-sol-max": {
+      "aa-intelligence": 57
     }
   }
 }
