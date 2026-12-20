@@ -2311,6 +2311,22 @@ class ProviderTests(unittest.TestCase):
             res = route.pick("draft", fake=st)
             self.assertEqual(res["model"], "gemini-4-hydrogen-medium", res["message"])
 
+    def test_fast_roles_take_helium_before_hydrogen(self):
+        # Gemini Helium (Antigravity, 18 December 2026): Hydrogen's price, faster, ahead of it on every benchmark
+        # Google showed. Its agy id is not in Google's docs: the rows match gemini-helium-* and gemini-4-helium-*.
+        st = self.state()
+        st["codex_models"] = {"result": {"data": [], "nextCursor": None}}
+        st["ollama_models"] = []
+        for prefix in ("gemini-helium", "gemini-4-helium"):
+            st["agy_models"] = [f"gemini-4-hydrogen-{e}" for e in ("low", "medium", "high", "xhigh")] + \
+                               [f"{prefix}-{e}" for e in ("low", "medium", "high", "xhigh")]
+            with mock.patch.dict(os.environ, {"ASK_ROLES": route.ROLES_PATH, "ASK_CONTEXT": "personal"}):
+                for role in ("review", "second-opinion", "first-read"):
+                    res = route.pick(role, fake=st)
+                    self.assertEqual(res["model"], f"{prefix}-xhigh", (role, res["message"]))
+                res = route.pick("draft", fake=st)
+                self.assertEqual(res["model"], f"{prefix}-medium", res["message"])
+
     def test_codex_efforts_from_its_live_list(self):
         codex = providers.get("codex", fake=self.state())
         self.assertEqual(codex.efforts("gpt-6.1-sol"), ["high"])
