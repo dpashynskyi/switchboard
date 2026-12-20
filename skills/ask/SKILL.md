@@ -49,14 +49,14 @@ python3 ~/switchboard/skills/ask/ask.py draw "description" --out path/name      
 |---|---|---|
 | `review` | a code review of a change | |
 | `second-opinion` | a second view of a diagnosis or a brief | |
-| `first-read` | the first read of a long source | a local model while the GPU is free, else the cloud |
+| `first-read` | the first read of a long source | a local model while the GPU is free, else the cloud (Gemini Helium, then Hydrogen) |
 | `draft` | a draft | local models first |
 | `index` | an index of figures and quotes | `local_only`: never the cloud, waits for the GPU; no local provider: exit 8 at once |
 | `writer` | a writer agent on a brief (`tools/writer.py`) | cloud models, then a Claude subagent (exit 6) |
 | `code-writer` | a patch without a build engine | `no_engine`: `--engine` is refused |
 | `analysis` | reading code and records into a findings file | `no_engine` |
 | `hard` | a hard multi-step task: a tricky bug, a long agentic job, an open-ended investigation | Gemini 4 Carbon first (Ultra in Antigravity, spends more tokens than Neon), then Gemini 4 Neon, then GPT-6.3 Astra or GPT-6.2, then a Claude Fable subagent, then Opus (exit 6) |
-| `plan-and-code` | plan a change and make it, tests run: `tools/writer.py --role plan-and-code` | Antigravity's Orchestrator first: a planner (Neon, then Carbon on Ultra) explores the code and plans, Gemini 4 Hydrogen makes the change and runs the tests, the planner plans again when Hydrogen is stuck; no effort levels (`--effort` is not added to its id). Matched by the name agy gives it (`Orchestrator (Neon)`) when its id says no more. No Orchestrator: Gemini 4 Neon, then GPT-6.3 Astra or GPT-6.2, then a Claude Sonnet subagent (exit 6) |
+| `plan-and-code` | plan a change and make it, tests run: `tools/writer.py --role plan-and-code` | Antigravity's Orchestrator first: a planner (Neon, then Carbon on Ultra) explores the code and plans, an executor (Gemini 4 Hydrogen, or Gemini Helium since 18 December 2026) makes the change and runs the tests, the planner plans again when the executor is stuck; no effort levels (`--effort` is not added to its id). Matched by the name agy gives it (`Orchestrator (Neon)`) when its id says no more. No Orchestrator: Gemini 4 Neon, then GPT-6.3 Astra or GPT-6.2, then a Claude Sonnet subagent (exit 6) |
 
 A role row names a model (`{"provider": "agy", "model": "gemini-4-neon-xhigh"}`) or wishes for one:
 `"prefer": [{"family": "gemini-4-neon*", "effort": ">=high"}, {"family": "gpt-6.[23]*"}]`. A wish is matched against what

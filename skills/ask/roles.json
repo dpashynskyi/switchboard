@@ -25,6 +25,10 @@
           "effort": "high..xhigh"
         },
         {
+          "family": "gemini*-helium*",
+          "effort": "high..xhigh"
+        },
+        {
           "family": "gemini-4-hydrogen*",
           "effort": "high..xhigh"
         }
@@ -47,7 +51,7 @@
         {
           "any": [
             {
-              "family": "gemini-4-hydrogen*",
+              "family": "gemini*-helium*",
               "effort": "high..xhigh"
             },
             {
@@ -58,6 +62,10 @@
         },
         {
           "family": "gemini-4-neon*",
+          "effort": "high..xhigh"
+        },
+        {
+          "family": "gemini-4-hydrogen*",
           "effort": "high..xhigh"
         },
         {
@@ -82,6 +90,10 @@
         {
           "family": "qwen3*",
           "provider": "ollama"
+        },
+        {
+          "family": "gemini*-helium*",
+          "effort": "high..xhigh"
         },
         {
           "family": "gemini-4-hydrogen*",
@@ -109,6 +121,10 @@
         {
           "family": "qwen3*",
           "provider": "ollama"
+        },
+        {
+          "family": "gemini*-helium*",
+          "effort": "<=medium"
         },
         {
           "family": "gemini-4-hydrogen*",

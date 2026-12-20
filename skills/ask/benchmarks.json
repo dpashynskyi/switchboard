@@ -3,10 +3,10 @@
   "sources": {
     "benchlm-coding": {
       "url": "https://benchlm.ai/coding",
-      "what": "weighted coding composite (BenchAlign v5, the CSV's mode=bench-align-v5), 0-100; 15 December 2026: the first 25 rows read, so a model below them keeps its November score (BenchAlign v5.8), on a lower scale",
+      "what": "weighted coding composite (BenchAlign v5, the CSV's mode=bench-align-v5), 0-100; 20 December 2026: the first 25 rows read, so a model below them keeps its November score (BenchAlign v5.8), on a lower scale",
       "category": "code",
-      "top": 96.2,
-      "read_at": "2026-12-15"
+      "top": 96.1,
+      "read_at": "2026-12-20"
     },
     "llmstats-coding": {
       "url": "https://llm-stats.com/leaderboards/best-ai-for-coding",
@@ -17,9 +17,10 @@
     },
     "aa-intelligence": {
       "category": "general",
-      "top": 65,
+      "top": 62,
       "url": "https://artificialanalysis.ai/leaderboards/models",
-      "read_at": "2026-12-15"
+      "read_at": "2026-12-20",
+      "what": "Intelligence Index v5.1 (about 3 points under v5); 20 December 2026: each model's row on the leaderboard read, its other efforts scaled by the same ratio"
     },
     "aa-terminal-bench": {
       "category": "agentic",
@@ -60,7 +61,7 @@
   },
   "models": {
     "gpt-6.3-astra": {
-      "benchlm-coding": 96.2
+      "benchlm-coding": 96.1
     },
     "gemini-4-neon": {
       "benchlm-coding": 92.4
@@ -75,7 +76,7 @@
       "benchlm-coding": 90.3
     },
     "claude-opus-5-5": {
-      "benchlm-coding": 87.5,
+      "benchlm-coding": 87.6,
       "llmstats-coding": 51.0
     },
     "claude-sonnet-5-5": {
@@ -86,25 +87,29 @@
       "benchlm-coding": 82.5
     },
     "claude-fable-5-1": {
-      "benchlm-coding": 74.0
+      "benchlm-coding": 81.1
     },
     "gpt-6-astra": {
       "benchlm-coding": 82.5,
       "llmstats-coding": 46.7
     },
+    "gemini-helium": {
+      "benchlm-coding": 82.0
+    },
     "gemini-4-hydrogen": {
-      "benchlm-coding": 77.8
+      "benchlm-coding": 77.9
     },
     "gemini-4-argon": {
-      "benchlm-coding": 71.9,
+      "benchlm-coding": 79.4,
       "llmstats-coding": 43.4
     },
     "gpt-6.1-sol": {
-      "benchlm-coding": 73.4,
+      "benchlm-coding": 80.9,
       "llmstats-coding": 39.6
     },
     "gpt-6.1-terra": {
-      "llmstats-coding": 37.3
+      "llmstats-coding": 37.3,
+      "benchlm-coding": 80.6
     },
     "gemini-3.8-flash": {
       "benchlm-coding": 59.8
@@ -127,7 +132,7 @@
   },
   "variants": {
     "claude-opus-5-5-max": {
-      "aa-intelligence": 59.1,
+      "aa-intelligence": 55,
       "aa-terminal-bench": 59.6,
       "aa-frontiercode": 46.4,
       "aa-lcr": 84.7,
@@ -137,7 +142,7 @@
       "aa-coding-agent": 0.617
     },
     "claude-opus-5-5-xhigh": {
-      "aa-intelligence": 57.4,
+      "aa-intelligence": 53.4,
       "aa-terminal-bench": 59.6,
       "aa-frontiercode": 43.8,
       "aa-lcr": 84.7,
@@ -146,7 +151,7 @@
       "output_tokens_per_task": 103395.0
     },
     "claude-opus-5-5-high": {
-      "aa-intelligence": 51.8,
+      "aa-intelligence": 48.2,
       "aa-terminal-bench": 56.6,
       "aa-frontiercode": 35.9,
       "aa-lcr": 82.7,
@@ -156,7 +161,7 @@
       "arena-text": 1509
     },
     "claude-opus-5-5-medium": {
-      "aa-intelligence": 48.2,
+      "aa-intelligence": 44.9,
       "aa-terminal-bench": 52.5,
       "aa-frontiercode": 33.1,
       "aa-lcr": 84.3,
@@ -165,7 +170,7 @@
       "output_tokens_per_task": 43817.0
     },
     "claude-opus-5-5-low": {
-      "aa-intelligence": 34.8,
+      "aa-intelligence": 32.4,
       "aa-terminal-bench": 31.3,
       "aa-frontiercode": 15.8,
       "aa-lcr": 80.7,
@@ -174,7 +179,7 @@
       "output_tokens_per_task": 19060.0
     },
     "claude-sonnet-5-5-max": {
-      "aa-intelligence": 54.5,
+      "aa-intelligence": 52,
       "aa-terminal-bench": 63.6,
       "aa-frontiercode": 41.7,
       "aa-lcr": 82.7,
@@ -184,7 +189,7 @@
       "aa-coding-agent": 0.593
     },
     "claude-sonnet-5-5-xhigh": {
-      "aa-intelligence": 49.9,
+      "aa-intelligence": 47.6,
       "aa-terminal-bench": 57.1,
       "aa-frontiercode": 35.6,
       "aa-lcr": 79.7,
@@ -194,7 +199,7 @@
       "arena-text": 1477
     },
     "claude-sonnet-5-5-high": {
-      "aa-intelligence": 41.5,
+      "aa-intelligence": 39.6,
       "aa-terminal-bench": 43.9,
       "aa-frontiercode": 25.7,
       "aa-lcr": 78.0,
@@ -203,7 +208,7 @@
       "output_tokens_per_task": 58421.0
     },
     "claude-sonnet-5-5-medium": {
-      "aa-intelligence": 30.8,
+      "aa-intelligence": 29.4,
       "aa-terminal-bench": 29.8,
       "aa-frontiercode": 11.0,
       "aa-lcr": 76.3,
@@ -212,7 +217,7 @@
       "output_tokens_per_task": 30746.0
     },
     "claude-sonnet-5-5-low": {
-      "aa-intelligence": 25.6,
+      "aa-intelligence": 24.4,
       "aa-terminal-bench": 20.7,
       "aa-frontiercode": 7.1,
       "aa-lcr": 76.0,
@@ -221,20 +226,20 @@
       "output_tokens_per_task": 20856.0
     },
     "claude-fable-5-2-max": {
-      "aa-intelligence": 65,
+      "aa-intelligence": 62,
       "minutes_per_task": 45.0
     },
     "claude-fable-5-2-xhigh": {
-      "aa-intelligence": 62
+      "aa-intelligence": 59.1
     },
     "claude-fable-5-2-high": {
-      "aa-intelligence": 62
+      "aa-intelligence": 59.1
     },
     "claude-fable-5-2-medium": {
-      "aa-intelligence": 56
+      "aa-intelligence": 53.4
     },
     "claude-fable-5-2-low": {
-      "aa-intelligence": 54
+      "aa-intelligence": 51.5
     },
     "claude-fable-5-1-max": {
       "aa-intelligence": 49.2,
@@ -284,7 +289,7 @@
       "output_tokens_per_task": 37837.0
     },
     "claude-haiku-5-5-max": {
-      "aa-intelligence": 36.5,
+      "aa-intelligence": 34,
       "aa-terminal-bench": 32.8,
       "aa-frontiercode": 34.9,
       "aa-lcr": 82.7,
@@ -294,7 +299,7 @@
       "aa-coding-agent": 0.373
     },
     "claude-haiku-5-5-xhigh": {
-      "aa-intelligence": 34.6,
+      "aa-intelligence": 32.2,
       "aa-terminal-bench": 29.3,
       "aa-frontiercode": 29.9,
       "aa-lcr": 78.3,
@@ -303,7 +308,7 @@
       "output_tokens_per_task": 136177.0
     },
     "claude-haiku-5-5-high": {
-      "aa-intelligence": 29.9,
+      "aa-intelligence": 27.9,
       "aa-terminal-bench": 21.7,
       "aa-frontiercode": 23.2,
       "aa-lcr": 77.3,
@@ -313,7 +318,7 @@
       "arena-text": 1425
     },
     "claude-haiku-5-5-medium": {
-      "aa-intelligence": 24.6,
+      "aa-intelligence": 22.9,
       "aa-terminal-bench": 15.2,
       "aa-frontiercode": 16.1,
       "aa-lcr": 77.3,
@@ -322,7 +327,7 @@
       "output_tokens_per_task": 53335.0
     },
     "claude-haiku-5-5-low": {
-      "aa-intelligence": 18.6,
+      "aa-intelligence": 17.3,
       "aa-terminal-bench": 12.6,
       "aa-frontiercode": 8.0,
       "aa-lcr": 72.0,
@@ -425,7 +430,7 @@
       "output_tokens_per_task": 5838.0
     },
     "gpt-6.1-terra-max": {
-      "aa-intelligence": 51.3,
+      "aa-intelligence": 47,
       "aa-terminal-bench": 55.6,
       "aa-frontiercode": 42.3,
       "aa-lcr": 82.7,
@@ -435,7 +440,7 @@
       "aa-coding-agent": 0.481
     },
     "gpt-6.1-terra-xhigh": {
-      "aa-intelligence": 45.3,
+      "aa-intelligence": 41.5,
       "aa-terminal-bench": 46.5,
       "aa-frontiercode": 36.9,
       "aa-lcr": 81.7,
@@ -444,7 +449,7 @@
       "aa-coding-agent": 0.482
     },
     "gpt-6.1-terra-high": {
-      "aa-intelligence": 42.4,
+      "aa-intelligence": 38.8,
       "aa-terminal-bench": 41.9,
       "aa-frontiercode": 37.5,
       "aa-lcr": 82.3,
@@ -453,7 +458,7 @@
       "aa-coding-agent": 0.463
     },
     "gpt-6.1-terra-medium": {
-      "aa-intelligence": 38.2,
+      "aa-intelligence": 35.0,
       "aa-terminal-bench": 32.3,
       "aa-frontiercode": 34.5,
       "aa-lcr": 80.7,
@@ -462,7 +467,7 @@
       "aa-coding-agent": 0.42
     },
     "gpt-6.1-terra-low": {
-      "aa-intelligence": 29.4,
+      "aa-intelligence": 26.9,
       "aa-terminal-bench": 15.2,
       "aa-frontiercode": 24.5,
       "aa-lcr": 81.0,
@@ -471,7 +476,7 @@
       "aa-coding-agent": 0.349
     },
     "gpt-6.1-terra-non-reasoning": {
-      "aa-intelligence": 30.5,
+      "aa-intelligence": 27.9,
       "aa-terminal-bench": 26.8,
       "aa-frontiercode": 33.4,
       "aa-lcr": 67.7,
@@ -480,7 +485,7 @@
       "aa-coding-agent": 0.392
     },
     "gpt-6-luna-max": {
-      "aa-intelligence": 27.9,
+      "aa-intelligence": 24,
       "aa-terminal-bench": 12.6,
       "aa-frontiercode": 25.2,
       "aa-lcr": 83.3,
@@ -491,7 +496,7 @@
       "arena-text": 1441
     },
     "gpt-6-luna-xhigh": {
-      "aa-intelligence": 23.5,
+      "aa-intelligence": 20.2,
       "aa-terminal-bench": 8.1,
       "aa-frontiercode": 18.4,
       "aa-lcr": 80.0,
@@ -500,7 +505,7 @@
       "output_tokens_per_task": 43893.0
     },
     "gpt-6-luna-high": {
-      "aa-intelligence": 21.4,
+      "aa-intelligence": 18.4,
       "aa-terminal-bench": 4.5,
       "aa-frontiercode": 18.6,
       "aa-lcr": 79.3,
@@ -509,7 +514,7 @@
       "output_tokens_per_task": 32839.0
     },
     "gpt-6-luna-medium": {
-      "aa-intelligence": 18.5,
+      "aa-intelligence": 15.9,
       "aa-terminal-bench": 2.5,
       "aa-frontiercode": 12.8,
       "aa-lcr": 78.3,
@@ -517,7 +522,7 @@
       "output_tokens_per_task": 19823.0
     },
     "gpt-6-luna-low": {
-      "aa-intelligence": 9.7,
+      "aa-intelligence": 8.3,
       "aa-terminal-bench": 0.0,
       "aa-frontiercode": 2.2,
       "aa-lcr": 74.0,
@@ -526,7 +531,7 @@
       "output_tokens_per_task": 3296.0
     },
     "gpt-6-luna-non-reasoning": {
-      "aa-intelligence": 9.4,
+      "aa-intelligence": 8.1,
       "aa-terminal-bench": 1.5,
       "aa-frontiercode": 1.6,
       "aa-lcr": 39.7,
@@ -535,29 +540,32 @@
       "output_tokens_per_task": 10059.0
     },
     "gemini-4-hydrogen-xhigh": {
-      "aa-intelligence": 54
+      "aa-intelligence": 50
     },
     "gemini-4-hydrogen-high": {
-      "aa-intelligence": 51
+      "aa-intelligence": 47.2
     },
     "gemini-4-hydrogen-medium": {
-      "aa-intelligence": 41
+      "aa-intelligence": 38.0
     },
     "gemini-4-hydrogen-low": {
-      "aa-intelligence": 27
+      "aa-intelligence": 25.0
+    },
+    "gemini-helium-xhigh": {
+      "aa-intelligence": 55
     },
     "gemini-4-neon-xhigh": {
-      "aa-intelligence": 62
+      "aa-intelligence": 59
     },
     "gemini-4-carbon-high": {
-      "aa-intelligence": 60,
+      "aa-intelligence": 55,
       "minutes_per_task": 26.1
     },
     "gemini-4-carbon-medium": {
-      "aa-intelligence": 58
+      "aa-intelligence": 53.2
     },
     "gemini-4-carbon-low": {
-      "aa-intelligence": 54
+      "aa-intelligence": 49.5
     },
     "gemini-4-argon-high": {
       "aa-intelligence": 50.4,
@@ -639,7 +647,7 @@
       "output_tokens_per_task": 23133.0
     },
     "gpt-6.1-terra": {
-      "aa-intelligence": 42.4,
+      "aa-intelligence": 38.8,
       "aa-terminal-bench": 41.9,
       "aa-frontiercode": 37.5,
       "aa-lcr": 82.3,
@@ -648,7 +656,7 @@
       "aa-coding-agent": 0.463
     },
     "gpt-6-luna": {
-      "aa-intelligence": 21.4,
+      "aa-intelligence": 18.4,
       "aa-terminal-bench": 4.5,
       "aa-frontiercode": 18.6,
       "aa-lcr": 79.3,
@@ -657,13 +665,13 @@
       "output_tokens_per_task": 32839.0
     },
     "gpt-6.3-astra-max": {
-      "aa-intelligence": 64
+      "aa-intelligence": 61
     },
     "gpt-6.3-astra-xhigh": {
-      "aa-intelligence": 62
+      "aa-intelligence": 59.1
     },
     "gpt-6.2-sol-max": {
-      "aa-intelligence": 57
+      "aa-intelligence": 54
     }
   }
 }
